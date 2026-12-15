@@ -46,8 +46,20 @@ public:
     void redo()           { const juce::SpinLock::ScopedLockType l (patternLock); pattern.redo(); }
     void clearPattern()   { const juce::SpinLock::ScopedLockType l (patternLock); pattern.clearPattern(); }
 
+    // full state (parameters + pattern) as XML, shared by the host save and the preset files
+    std::unique_ptr<juce::XmlElement> makeStateXml (bool withPresetName);
+    bool applyStateXml (const juce::XmlElement&);
+
+    // name of the last saved/loaded preset (shown on the Presets button, saved with the set)
+    juce::String getPresetName() const        { const juce::ScopedLock l (nameLock); return presetName; }
+    void setPresetName (const juce::String& n) { const juce::ScopedLock l (nameLock); presetName = n; }
+
+    int uiPage = 0;   // 0 = sequencer, 1 = presets (remembered while the plugin is loaded)
+
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
+    juce::CriticalSection nameLock;
+    juce::String presetName;
     void readParams();
     seqpig::Scheduler scheduler { pattern };
     std::vector<seqpig::MidiIn> midiIn;

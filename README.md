@@ -64,3 +64,15 @@ Settings and the pattern are saved with the Live set.
 - `Source/SeqEngine.*` – the sequencer (no JUCE), tested by `tests/engine_test.cpp`.
 - `Source/PluginProcessor.*` – parameters, MIDI in/out, host sync, saved state.
 - `Source/PluginEditor.*` – the grid and controls.
+
+## Presets
+
+Click **Presets** (bottom right) to open the presets page; click **Back to Sequencer** to return.
+
+- **Save**: type a name and tags (comma separated), then press Save. Using an existing name asks before replacing it.
+- **Load**: double-click a preset, or select it and press Load. **Prev / Next** step through the list.
+- **Favourites**: click the star in the list, or the **Fav** button. **Favs only** hides the rest. Favourites sort to the top.
+- **Tags**: click tags under *Filter by tag* to show only presets that have all of them. **Set Tags** retags the selected preset without changing it.
+- **Delete** (click twice) moves the preset to the Trash / Recycle Bin.
+
+Preset files (`.seqpig`) are kept in `~/Library/Application Support/SEQ PIG/Presets` (Mac) or `%APPDATA%\SEQ PIG\Presets` (Windows), so you can back them up or share them.

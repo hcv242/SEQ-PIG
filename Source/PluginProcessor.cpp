@@ -121,8 +121,8 @@ void SeqPigProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     }
 }
 
-// The pattern is stored next to the parameters, so it is saved with the Live set.
-void SeqPigProcessor::getStateInformation (juce::MemoryBlock& destData)
+// The pattern is stored next to the parameters, so it is saved with the Live set and in presets.
+std::unique_ptr<juce::XmlElement> SeqPigProcessor::makeStateXml (bool withPresetName)
 {
     auto state = apvts.copyState();
     juce::String pat;
@@ -131,17 +131,19 @@ void SeqPigProcessor::getStateInformation (juce::MemoryBlock& destData)
         for (double v : pattern.getState()) pat << juce::String ((int) v) << " ";
     }
     state.setProperty ("pattern", pat.trim(), nullptr);
-    if (auto xml = state.createXml())
-        copyXmlToBinary (*xml, destData);
+    state.removeProperty ("presetName", nullptr);
+    if (withPresetName) state.setProperty ("presetName", getPresetName(), nullptr);
+    return state.createXml();
 }
 
-void SeqPigProcessor::setStateInformation (const void* data, int sizeInBytes)
+bool SeqPigProcessor::applyStateXml (const juce::XmlElement& xml)
 {
-    auto xml = getXmlFromBinary (data, sizeInBytes);
-    if (xml == nullptr || ! xml->hasTagName (apvts.state.getType())) return;
-    auto state = juce::ValueTree::fromXml (*xml);
+    if (! xml.hasTagName (apvts.state.getType())) return false;
+    auto state = juce::ValueTree::fromXml (xml);
     const auto pat = state.getProperty ("pattern").toString();
+    if (state.hasProperty ("presetName")) setPresetName (state.getProperty ("presetName").toString());
     state.removeProperty ("pattern", nullptr);
+    state.removeProperty ("presetName", nullptr);
     apvts.replaceState (state);
 
     juce::StringArray tokens;
@@ -151,6 +153,19 @@ void SeqPigProcessor::setStateInformation (const void* data, int sizeInBytes)
     const juce::SpinLock::ScopedLockType l (patternLock);
     pattern.setState (values);
     ++patternVersion;
+    return true;
+}
+
+void SeqPigProcessor::getStateInformation (juce::MemoryBlock& destData)
+{
+    if (auto xml = makeStateXml (true))
+        copyXmlToBinary (*xml, destData);
+}
+
+void SeqPigProcessor::setStateInformation (const void* data, int sizeInBytes)
+{
+    if (auto xml = getXmlFromBinary (data, sizeInBytes))
+        applyStateXml (*xml);
 }
 
 juce::AudioProcessorEditor* SeqPigProcessor::createEditor() { return new SeqPigEditor (*this); }

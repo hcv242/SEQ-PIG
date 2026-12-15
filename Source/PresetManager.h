@@ -1,0 +1,42 @@
+#pragma once
+#include <juce_audio_processors/juce_audio_processors.h>
+
+class SeqPigProcessor;
+
+// One preset file on disk (".seqpig", XML): name, tags, favourite flag and the full plugin state.
+struct PresetInfo
+{
+    juce::File file;
+    juce::String name;
+    juce::StringArray tags;
+    bool favorite = false;
+};
+
+// Presets live in one folder:
+//   macOS:   ~/Library/Application Support/SEQ PIG/Presets
+//   Windows: %APPDATA%\SEQ PIG\Presets
+// Message thread only.
+class PresetManager
+{
+public:
+    explicit PresetManager (SeqPigProcessor& p) : proc (p) { rescan(); }
+
+    static juce::File folder();
+    static juce::StringArray parseTags (const juce::String& commaSeparated);
+
+    void rescan();
+    const std::vector<PresetInfo>& all() const { return presets; }
+    juce::StringArray allTags() const;                 // every tag in use, sorted
+    int indexOf (const juce::String& name) const;      // -1 if none (case-insensitive)
+
+    bool save (const juce::String& name, const juce::StringArray& tags, bool favorite);
+    bool load (const PresetInfo&);
+    bool remove (const PresetInfo&);                   // moves the file to the Trash / Recycle Bin
+    bool setFavorite (const PresetInfo&, bool);
+    bool setTags (const PresetInfo&, const juce::StringArray&);
+
+private:
+    static bool writeMeta (const PresetInfo&);
+    SeqPigProcessor& proc;
+    std::vector<PresetInfo> presets;
+};

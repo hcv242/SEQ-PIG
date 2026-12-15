@@ -2,6 +2,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "PluginProcessor.h"
+#include "PresetPage.h"
 
 // The 6-lane step grid (same layout and mouse gestures as the Max for Live device).
 class GridComponent : public juce::Component, public juce::SettableTooltipClient
@@ -28,21 +29,53 @@ private:
     std::array<int, seqpig::NSTEPS> orig {};
 };
 
+// Compact dropdowns: smaller text and a slim arrow so short values fit in narrow boxes.
+struct CompactLook : public juce::LookAndFeel_V4
+{
+    juce::Font getComboBoxFont (juce::ComboBox&) override { return juce::FontOptions (11.0f); }
+    void positionComboBoxText (juce::ComboBox& b, juce::Label& l) override
+    {
+        l.setBounds (1, 0, b.getWidth() - 10, b.getHeight());
+        l.setFont (getComboBoxFont (b));
+    }
+    void drawComboBox (juce::Graphics& g, int w, int h, bool, int, int, int, int, juce::ComboBox& b) override
+    {
+        auto r = juce::Rectangle<float> (0, 0, (float) w, (float) h).reduced (0.5f);
+        g.setColour (b.findColour (juce::ComboBox::backgroundColourId));
+        g.fillRoundedRectangle (r, 2.5f);
+        g.setColour (b.findColour (juce::ComboBox::outlineColourId));
+        g.drawRoundedRectangle (r, 2.5f, 1.0f);
+        juce::Path arrow;
+        const float cx = (float) w - 5.5f, cy = (float) h * 0.5f;
+        arrow.addTriangle (cx - 3.0f, cy - 1.5f, cx + 3.0f, cy - 1.5f, cx, cy + 2.0f);
+        g.setColour (b.findColour (juce::ComboBox::arrowColourId).withAlpha (b.isEnabled() ? 0.9f : 0.3f));
+        g.fillPath (arrow);
+    }
+};
+
 class SeqPigEditor : public juce::AudioProcessorEditor, private juce::Timer
 {
 public:
     explicit SeqPigEditor (SeqPigProcessor&);
-    ~SeqPigEditor() override = default;
+    ~SeqPigEditor() override { setLookAndFeel (nullptr); }
     void paint (juce::Graphics&) override;
     void resized() override;
 
 private:
     void timerCallback() override;
     SeqPigProcessor& proc;
+    CompactLook look;
     static constexpr int baseW = 768, baseH = 169;
     static constexpr float uiScale = 1.5f;
-    juce::Component content;   // holds every control; scaled by uiScale
+    juce::Component content;   // holds both pages; scaled by uiScale
+    juce::Component seqPage;   // page 1: grid + sequencer controls
     GridComponent grid;
+    PresetManager presetManager { proc };
+    PresetPage presetPage { proc, presetManager };   // page 2
+    juce::TextButton pageB;
+    juce::String shownPresetName { "\x01" };
+    void showPage (int page);
+    void updatePageButton();
     juce::TooltipWindow tooltips { this, 600 };
 
     using APVTS = juce::AudioProcessorValueTreeState;

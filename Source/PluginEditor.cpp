@@ -192,7 +192,7 @@ void SeqPigEditor::setupLabel (juce::Label& l, const juce::String& text)
     l.setFont (juce::FontOptions (11.0f));
     l.setColour (juce::Label::textColourId, juce::Colour (0xffb3b3b3));
     l.setJustificationType (juce::Justification::centredLeft);
-    content.addAndMakeVisible (l);
+    seqPage.addAndMakeVisible (l);
 }
 
 void SeqPigEditor::setupCombo (juce::ComboBox& c, const char* id, const juce::String& tip)
@@ -200,7 +200,7 @@ void SeqPigEditor::setupCombo (juce::ComboBox& c, const char* id, const juce::St
     if (auto* choice = dynamic_cast<juce::AudioParameterChoice*> (proc.apvts.getParameter (id)))
         c.addItemList (choice->choices, 1);
     c.setTooltip (tip);
-    content.addAndMakeVisible (c);
+    seqPage.addAndMakeVisible (c);
     comboAtt.push_back (std::make_unique<APVTS::ComboBoxAttachment> (proc.apvts, id, c));
 }
 
@@ -210,13 +210,14 @@ void SeqPigEditor::setupNumber (juce::Slider& s, const char* id, const juce::Str
     s.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 44, 15);
     s.setColour (juce::Slider::trackColourId, juce::Colour (0xff3a3a40));
     s.setTooltip (tip);
-    content.addAndMakeVisible (s);
+    seqPage.addAndMakeVisible (s);
     sliderAtt.push_back (std::make_unique<APVTS::SliderAttachment> (proc.apvts, id, s));
 }
 
 SeqPigEditor::SeqPigEditor (SeqPigProcessor& p) : AudioProcessorEditor (&p), proc (p), grid (p)
 {
-    content.addAndMakeVisible (grid);
+    setLookAndFeel (&look);
+    seqPage.addAndMakeVisible (grid);
     grid.setTooltip ("Lanes: On, Pitch, Oct, Vel, Prob, Gate. Click or drag in a lane to set step values; shift-drag scales the lane. "
                      "Lane label: arrows rotate the lane, click the dice to regen that lane, drag the dice to set its randomness, "
                      "click x1 or /n for the lane divider (shift-click goes back), drag the yellow number for the lane length, "
@@ -235,7 +236,7 @@ SeqPigEditor::SeqPigEditor (SeqPigProcessor& p) : AudioProcessorEditor (&p), pro
     setupNumber (reset, "reset", "Restarts every lane together after this many steps. 0 = off.");
     setupNumber (transpose, "transpose", "Shifts the Pitch lane in semitones (Seq mode), before Snap.");
     snap.setTooltip ("On: pitches move to the nearest note of the scale. Off: the Pitch lane plays exactly as drawn.");
-    content.addAndMakeVisible (snap);
+    seqPage.addAndMakeVisible (snap);
     snapAtt = std::make_unique<APVTS::ButtonAttachment> (proc.apvts, "snap", snap);
 
     setupLabel (lPlay, "Play"); setupLabel (lRate, "Rate"); setupLabel (lDir, "Dir"); setupLabel (lLen, "Len");
@@ -250,9 +251,20 @@ SeqPigEditor::SeqPigEditor (SeqPigProcessor& p) : AudioProcessorEditor (&p), pro
     undoB.onClick  = [this] { proc.undo();  grid.repaint(); };
     redoB.onClick  = [this] { proc.redo();  grid.repaint(); };
     clearB.onClick = [this] { proc.clearPattern(); grid.repaint(); };
-    for (auto* b : { &regenB, &undoB, &redoB, &clearB }) content.addAndMakeVisible (b);
+    for (auto* b : { &regenB, &undoB, &redoB, &clearB }) seqPage.addAndMakeVisible (b);
 
     // Everything is laid out at the original 768x169 size, then drawn 1.5x larger.
+    content.addAndMakeVisible (seqPage);
+    content.addChildComponent (presetPage);
+    seqPage.setBounds (0, 0, baseW, baseH);
+    presetPage.setBounds (0, 0, baseW, baseH);
+    presetPage.onPresetLoaded = [this] { grid.repaint(); };
+    pageB.setTooltip ("Switch between the sequencer and the presets page (save, load, tag and favourite presets).");
+    pageB.onClick = [this] { showPage (proc.uiPage == 0 ? 1 : 0); };
+    content.addAndMakeVisible (pageB);
+    pageB.setBounds (612, 150, 150, 16);
+    showPage (proc.uiPage);
+
     addAndMakeVisible (content);
     content.setBounds (0, 0, baseW, baseH);
     content.setTransform (juce::AffineTransform::scale (uiScale));
@@ -281,8 +293,29 @@ void SeqPigEditor::resized()
     at (regenB, A, 127, 72, 20);      at (undoB, B, 127, 36, 20);          at (redoB, B + 38, 127, 36, 20);
 }
 
+void SeqPigEditor::showPage (int page)
+{
+    proc.uiPage = page;
+    if (page == 1) presetPage.refresh();     // pick up files added or removed outside the plugin
+    seqPage.setVisible (page == 0);
+    presetPage.setVisible (page == 1);
+    shownPresetName = "\x01";
+    updatePageButton();
+}
+
+void SeqPigEditor::updatePageButton()
+{
+    const auto name = proc.getPresetName();
+    if (name == shownPresetName) return;
+    shownPresetName = name;
+    pageB.setButtonText (proc.uiPage == 1 ? juce::String ("Back to Sequencer")
+                                          : name.isEmpty() ? juce::String ("Presets")
+                                                           : "Presets: " + name);
+}
+
 void SeqPigEditor::timerCallback()
 {
+    updatePageButton();
     const int v = proc.patternVersion.load();
     if (proc.running.load() || v != lastVersion) { lastVersion = v; grid.repaint(); }
 }
