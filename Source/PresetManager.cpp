@@ -1,5 +1,6 @@
 #include "PresetManager.h"
 #include "PluginProcessor.h"
+#include "FactoryPresets.h"
 
 static const char* kTag = "SEQPIGPRESET";
 static const char* kExt = ".seqpig";
@@ -64,11 +65,9 @@ int PresetManager::indexOf (const juce::String& name) const
     return -1;
 }
 
-bool PresetManager::save (const juce::String& rawName, const juce::StringArray& tags, bool favorite)
+bool PresetManager::writePreset (const juce::String& name, const juce::StringArray& tags, bool favorite,
+                                 std::unique_ptr<juce::XmlElement> state)
 {
-    const auto name = rawName.trim();
-    if (name.isEmpty()) return false;
-
     juce::File file;
     if (auto i = indexOf (name); i >= 0) file = presets[(size_t) i].file;     // overwrite the existing one
     else file = folder().getChildFile (juce::File::createLegalFileName (name) + kExt).getNonexistentSibling();
@@ -78,12 +77,53 @@ bool PresetManager::save (const juce::String& rawName, const juce::StringArray& 
     root.setAttribute ("name", name);
     root.setAttribute ("tags", tags.joinIntoString (", "));
     root.setAttribute ("favorite", favorite);
-    if (auto state = proc.makeStateXml (false)) root.addChildElement (state.release());
-    if (! root.writeTo (file)) return false;
+    if (state != nullptr) root.addChildElement (state.release());
+    return root.writeTo (file);
+}
 
+bool PresetManager::save (const juce::String& rawName, const juce::StringArray& tags, bool favorite)
+{
+    const auto name = rawName.trim();
+    if (name.isEmpty()) return false;
+    if (! writePreset (name, tags, favorite, proc.makeStateXml (false))) return false;
     proc.setPresetName (name);
     rescan();
     return true;
+}
+
+void PresetManager::installFactoryPresets()
+{
+    auto marker = folder().getChildFile (".factory-presets-v1");
+    if (marker.existsAsFile()) return;
+    rescan();
+
+    SeqPigProcessor tmp;   // build each preset in a scratch instance, never in the playing one
+    auto set = [&tmp] (const char* id, float plainValue)
+    {
+        if (auto* prm = tmp.apvts.getParameter (id))
+            prm->setValueNotifyingHost (prm->convertTo0to1 (plainValue));
+    };
+    for (const auto& fp : FACTORY_PRESETS)
+    {
+        if (indexOf (fp.name) >= 0) continue;
+        int scaleIdx = 0;
+        for (size_t i = 0; i < seqpig::SCALES.size(); ++i)
+            if (juce::String (seqpig::SCALES[i].name) == fp.scale) scaleIdx = (int) i;
+        set ("mode", 0); set ("playmode", 0); set ("rate", 4); set ("dir", 0); set ("len", 16);
+        set ("swing", 50); set ("velpct", (float) fp.velpct); set ("reset", 0); set ("transpose", 0);
+        set ("snap", 1); set ("scale", (float) scaleIdx); set ("autoregen", 0);
+        {
+            auto& pt = tmp.pattern;
+            pt.initLanes();
+            const std::array<const std::array<int, 16>*, seqpig::NL> lanes { &fp.on, &fp.pitch, &fp.oct, &fp.vel, &fp.prob, &fp.gate };
+            for (int l = 0; l < seqpig::NL; ++l)
+                for (int i = 0; i < seqpig::NSTEPS; ++i)
+                    pt.setStep (l, i, (*lanes[(size_t) l])[(size_t) i]);
+        }
+        writePreset (fp.name, parseTags (fp.tags), false, tmp.makeStateXml (false));
+        rescan();
+    }
+    marker.replaceWithText ("Factory presets were installed. Delete this file to install them again.\n");
 }
 
 bool PresetManager::load (const PresetInfo& p)

@@ -19,7 +19,10 @@ struct PresetInfo
 class PresetManager
 {
 public:
-    explicit PresetManager (SeqPigProcessor& p) : proc (p) { rescan(); }
+    explicit PresetManager (SeqPigProcessor& p) : proc (p) { installFactoryPresets(); rescan(); }
+
+    // Writes the built-in presets once (marker file in the folder), never overwriting the user's files.
+    void installFactoryPresets();
 
     static juce::File folder();
     static juce::StringArray parseTags (const juce::String& commaSeparated);
@@ -37,6 +40,7 @@ public:
 
 private:
     static bool writeMeta (const PresetInfo&);
+    bool writePreset (const juce::String& name, const juce::StringArray& tags, bool favorite, std::unique_ptr<juce::XmlElement> state);
     SeqPigProcessor& proc;
     std::vector<PresetInfo> presets;
 };

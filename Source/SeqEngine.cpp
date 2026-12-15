@@ -316,7 +316,13 @@ void Scheduler::playStep(long long t, double atAbs, const HostInfo& h) {
         len = std::max(len, ss + nextSwing - e.swing * ss + sr * 0.002);
     }
     if (pat.P.playmode == 0) {                       // Poly: overlapping notes allowed
-        schedule(on, note, vel);
+        // A long gate that reaches into a step with the same pitch ties the notes (like a 303 slide
+        // to the same note): the note keeps sounding instead of being cut and played again.
+        bool tie = false;
+        if (offId[note])
+            for (const auto& p : pend)
+                if (p.id == offId[note] && p.at > on) { tie = true; break; }
+        if (! tie) schedule(on, note, vel);
         scheduleOff(on + len, note);
         return;
     }

@@ -76,3 +76,9 @@ Click **Presets** (bottom right) to open the presets page; click **Back to Seque
 - **Delete** (click twice) moves the preset to the Trash / Recycle Bin.
 
 Preset files (`.seqpig`) are kept in `~/Library/Application Support/SEQ PIG/Presets` (Mac) or `%APPDATA%\SEQ PIG\Presets` (Windows), so you can back them up or share them.
+
+### Factory presets
+
+14 acid patterns (Acid 1–9, Acid Sour 1–5) are installed into the presets folder the first time the plugin opens, tagged `factory`, `acid` / `acid sour` and `slide`. They use **Poly** play mode. Where the original pattern has a slide, the note before the slide step has a 115% gate, so it overlaps the next note: put your synth in mono/legato mode with glide (portamento) to hear the slides. A long gate into the same pitch ties the notes, like a 303.
+
+Deleted factory presets don't come back. To reinstall them, delete the hidden `.factory-presets-v1` file in the presets folder.
