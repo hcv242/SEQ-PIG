@@ -106,15 +106,12 @@ void GridComponent::paint (juce::Graphics& g)
         // label area: name, rotate arrows, dice amount, divider, lane length
         g.setFont (juce::FontOptions (10.0f, juce::Font::bold));
         g.setColour (laneColour (l));
-        if (l == L_CC)
+        if (l == L_CC)   // name shows the controller number: "CC 74" (click/drag/scroll it to change)
         {
             const int ci = ccIndex();
-            g.setFont (juce::FontOptions (7.0f, juce::Font::bold));
-            g.drawText ("CC NUM", juce::Rectangle<float> (2, bt - 10, RX - 4, 9), juce::Justification::centredBottom);
-            g.setColour (juce::Colour (0xff33333d)); g.fillRoundedRectangle (3, bt, RX - 5, 22, 2.5f);
-            g.setFont (juce::FontOptions (9.5f, juce::Font::bold));
-            g.setColour (ci == 0 ? juce::Colour (0xff7d7d8a) : laneColour (l));
-            g.drawText (ci == 0 ? juce::String ("Off") : juce::String (ci - 1), juce::Rectangle<float> (3, bt, RX - 5, 22), juce::Justification::centred);
+            g.setColour (ci == 0 ? laneColour (l, 0.55f) : laneColour (l));
+            g.drawFittedText (ci == 0 ? juce::String ("CC off") : "CC " + juce::String (ci - 1),
+                              juce::Rectangle<float> (5, bt, RX - 6, 22).toNearestInt(), juce::Justification::centredLeft, 1, 0.75f);
         }
         else g.drawText (ln.name, juce::Rectangle<float> (6, bt, RX - 7, 22), juce::Justification::centredLeft);
         // captions above the boxes

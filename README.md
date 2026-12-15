@@ -89,4 +89,4 @@ The top row (marked **LOCK**) holds the step numbers. Click a number to lock tha
 
 ## CC track
 
-The bottom track sends a MIDI CC. Pick the controller in the **CC NUM** box under its name (click for a list, drag up/down or scroll). **Off** sends nothing. Each step's bar is the CC value (0–127). It is sent on every step of the CC track (it has its own DIV and LENGTH), whether a note plays or not, and only when the value changes. To control something in Live, MIDI-map it or use the synth's own CC learn.
+The bottom track sends a MIDI CC. The track name shows the controller, e.g. **CC 74**: click it for a list, or drag up/down or scroll on it. **CC off** sends nothing. Each step's bar is the CC value (0–127). It is sent on every step of the CC track (it has its own DIV and LENGTH), whether a note plays or not, and only when the value changes. To control something in Live, MIDI-map it or use the synth's own CC learn.
