@@ -37,42 +37,109 @@ private:
 };
 
 // Compact dropdowns: smaller text and a slim arrow so short values fit in narrow boxes.
+// One look for the whole plugin, matching the step grid: dark background, flat rounded boxes,
+// bold light text, no outlines.
 struct CompactLook : public juce::LookAndFeel_V4
 {
     static constexpr float textSize = 10.0f;   // matches the grid's lane labels
-    juce::Font getComboBoxFont (juce::ComboBox&) override { return juce::FontOptions (textSize); }
-    juce::Font getTextButtonFont (juce::TextButton&, int) override { return juce::FontOptions (textSize); }
+    inline static const juce::Colour bg { 0xff1c1d21 }, box { 0xff33333d }, boxHover { 0xff3d3d49 }, boxDown { 0xff4a4a58 },
+                                     text { 0xffe6e6ee }, label { 0xff9999a6 }, accent { 0xffc8962a }, listBg { 0xff2b2b33 };
+
+    CompactLook()
+    {
+        using namespace juce;
+        const Colour clear = Colours::transparentBlack;
+        setColour (ResizableWindow::backgroundColourId, bg);
+        setColour (ComboBox::backgroundColourId, box);          setColour (ComboBox::outlineColourId, clear);
+        setColour (ComboBox::textColourId, text);               setColour (ComboBox::arrowColourId, label);
+        setColour (ComboBox::focusedOutlineColourId, clear);
+        setColour (TextButton::buttonColourId, box);            setColour (TextButton::buttonOnColourId, accent);
+        setColour (TextButton::textColourOffId, text);          setColour (TextButton::textColourOnId, Colours::black);
+        setColour (Label::textColourId, label);
+        setColour (Slider::textBoxTextColourId, text);          setColour (Slider::textBoxBackgroundColourId, clear);
+        setColour (Slider::textBoxOutlineColourId, clear);      setColour (Slider::backgroundColourId, box);
+        setColour (Slider::trackColourId, clear);
+        setColour (TextEditor::backgroundColourId, box);        setColour (TextEditor::outlineColourId, clear);
+        setColour (TextEditor::focusedOutlineColourId, label.withAlpha (0.6f));
+        setColour (TextEditor::textColourId, text);             setColour (TextEditor::highlightColourId, boxDown);
+        setColour (CaretComponent::caretColourId, text);
+        setColour (ToggleButton::textColourId, text);           setColour (ToggleButton::tickColourId, text);
+        setColour (ToggleButton::tickDisabledColourId, label);
+        setColour (ListBox::backgroundColourId, listBg);        setColour (ListBox::outlineColourId, clear);
+        setColour (PopupMenu::backgroundColourId, Colour (0xff26272c));
+        setColour (PopupMenu::highlightedBackgroundColourId, boxDown);
+        setColour (PopupMenu::textColourId, text);              setColour (PopupMenu::highlightedTextColourId, Colours::white);
+        setColour (PopupMenu::headerTextColourId, label);
+        setColour (ScrollBar::thumbColourId, Colour (0xff5a5a68));
+        setColour (TooltipWindow::backgroundColourId, Colour (0xff26272c));
+        setColour (TooltipWindow::textColourId, text);          setColour (TooltipWindow::outlineColourId, box);
+    }
+
+    juce::Font getComboBoxFont (juce::ComboBox&) override { return juce::FontOptions (textSize, juce::Font::bold); }
+    juce::Font getTextButtonFont (juce::TextButton&, int) override { return juce::FontOptions (textSize, juce::Font::bold); }
     juce::Font getPopupMenuFont() override { return juce::FontOptions (12.0f); }
+
+    void drawButtonBackground (juce::Graphics& g, juce::Button& b, const juce::Colour&, bool hover, bool down) override
+    {
+        auto c = b.getToggleState() ? b.findColour (juce::TextButton::buttonOnColourId) : box;
+        if (down) c = b.getToggleState() ? c.darker (0.2f) : boxDown;
+        else if (hover) c = b.getToggleState() ? c.brighter (0.1f) : boxHover;
+        g.setColour (c);
+        g.fillRoundedRectangle (b.getLocalBounds().toFloat(), 2.5f);
+    }
+    void drawTickBox (juce::Graphics& g, juce::Component& c, float x, float y, float w, float h,
+                      bool ticked, bool enabled, bool hover, bool) override
+    {
+        juce::Rectangle<float> r (x, y, w, h);
+        g.setColour (hover ? boxHover : box);
+        g.fillRoundedRectangle (r, 2.5f);
+        if (ticked)
+        {
+            juce::Path tick;
+            tick.startNewSubPath (r.getX() + w * 0.25f, r.getCentreY());
+            tick.lineTo (r.getX() + w * 0.43f, r.getY() + h * 0.7f);
+            tick.lineTo (r.getRight() - w * 0.22f, r.getY() + h * 0.3f);
+            g.setColour (c.findColour (enabled ? juce::ToggleButton::tickColourId : juce::ToggleButton::tickDisabledColourId));
+            g.strokePath (tick, juce::PathStrokeType (1.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+    }
     void drawToggleButton (juce::Graphics& g, juce::ToggleButton& b, bool highlighted, bool down) override
     {
-        const float tick = textSize * 1.2f;
-        drawTickBox (g, b, 3.0f, ((float) b.getHeight() - tick) * 0.5f, tick, tick,
+        const float tick = juce::jmin ((float) b.getHeight() - 2.0f, textSize * 1.4f);
+        drawTickBox (g, b, 1.0f, ((float) b.getHeight() - tick) * 0.5f, tick, tick,
                      b.getToggleState(), b.isEnabled(), highlighted, down);
         g.setColour (b.findColour (juce::ToggleButton::textColourId).withMultipliedAlpha (b.isEnabled() ? 1.0f : 0.5f));
-        g.setFont (juce::FontOptions (textSize));
-        g.drawFittedText (b.getButtonText(), b.getLocalBounds().withTrimmedLeft (juce::roundToInt (tick) + 7).withTrimmedRight (2),
+        g.setFont (juce::FontOptions (textSize, juce::Font::bold));
+        g.drawFittedText (b.getButtonText(), b.getLocalBounds().withTrimmedLeft (juce::roundToInt (tick) + 5).withTrimmedRight (1),
                           juce::Justification::centredLeft, 1);
     }
     juce::Label* createSliderTextBox (juce::Slider& s) override
     {
         auto* l = LookAndFeel_V4::createSliderTextBox (s);
-        l->setFont (juce::FontOptions (textSize));
+        l->setFont (juce::FontOptions (textSize, juce::Font::bold));
+        l->setColour (juce::Label::outlineColourId, juce::Colours::transparentBlack);
+        l->setColour (juce::Label::backgroundColourId, juce::Colours::transparentBlack);
         return l;
+    }
+    // number box: flat rounded box (the value text is drawn by the text box on top)
+    void drawLinearSlider (juce::Graphics& g, int x, int y, int w, int h, float, float, float,
+                           juce::Slider::SliderStyle, juce::Slider& s) override
+    {
+        g.setColour (s.isMouseOverOrDragging() ? boxHover : box);
+        g.fillRoundedRectangle (juce::Rectangle<float> ((float) x, (float) y, (float) w, (float) h), 2.5f);
     }
     void positionComboBoxText (juce::ComboBox& b, juce::Label& l) override
     {
-        l.setBounds (1, 0, b.getWidth() - 10, b.getHeight());
+        l.setBounds (2, 0, b.getWidth() - 11, b.getHeight());
         l.setFont (getComboBoxFont (b));
     }
-    void drawComboBox (juce::Graphics& g, int w, int h, bool, int, int, int, int, juce::ComboBox& b) override
+    void drawComboBox (juce::Graphics& g, int w, int h, bool down, int, int, int, int, juce::ComboBox& b) override
     {
-        auto r = juce::Rectangle<float> (0, 0, (float) w, (float) h).reduced (0.5f);
-        g.setColour (b.findColour (juce::ComboBox::backgroundColourId));
+        auto r = juce::Rectangle<float> (0, 0, (float) w, (float) h);
+        g.setColour (down ? boxDown : b.isMouseOver (true) ? boxHover : box);
         g.fillRoundedRectangle (r, 2.5f);
-        g.setColour (b.findColour (juce::ComboBox::outlineColourId));
-        g.drawRoundedRectangle (r, 2.5f, 1.0f);
         juce::Path arrow;
-        const float cx = (float) w - 5.5f, cy = (float) h * 0.5f;
+        const float cx = (float) w - 6.0f, cy = (float) h * 0.5f;
         arrow.addTriangle (cx - 3.0f, cy - 1.5f, cx + 3.0f, cy - 1.5f, cx, cy + 2.0f);
         g.setColour (b.findColour (juce::ComboBox::arrowColourId).withAlpha (b.isEnabled() ? 0.9f : 0.3f));
         g.fillPath (arrow);

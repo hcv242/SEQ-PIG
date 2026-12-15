@@ -322,8 +322,10 @@ void GridComponent::mouseWheelMove (const juce::MouseEvent& e, const juce::Mouse
 void SeqPigEditor::setupLabel (juce::Label& l, const juce::String& text)
 {
     l.setText (text, juce::dontSendNotification);
-    l.setFont (juce::FontOptions (CompactLook::textSize));
-    l.setColour (juce::Label::textColourId, juce::Colour (0xffb3b3b3));
+    l.setFont (juce::FontOptions (9.5f, juce::Font::bold));
+    l.setColour (juce::Label::textColourId, CompactLook::label);
+    l.setMinimumHorizontalScale (1.0f);
+    l.setBorderSize ({ 1, 1, 1, 1 });
     l.setJustificationType (juce::Justification::centredLeft);
     seqPage.addAndMakeVisible (l);
 }
@@ -343,8 +345,6 @@ void SeqPigEditor::setupNumber (juce::Slider& s, const char* id, const juce::Str
     s.setSliderStyle (juce::Slider::LinearBarVertical);
     s.setSliderSnapsToMousePosition (false);            // relative drag, no jump to the click point
     s.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 44, 15);
-    s.setColour (juce::Slider::trackColourId, juce::Colours::transparentBlack);   // no fill bar, just the number
-    s.setColour (juce::Slider::backgroundColourId, juce::Colour (0xff3a3a40));
     s.setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
     s.setTooltip (tip + " Drag up/down or scroll to change; double-click to type.");
     seqPage.addAndMakeVisible (s);
@@ -408,7 +408,7 @@ SeqPigEditor::SeqPigEditor (SeqPigProcessor& p) : AudioProcessorEditor (&p), pro
     startTimerHz (30);
 }
 
-void SeqPigEditor::paint (juce::Graphics& g) { g.fillAll (juce::Colour (0xff303030)); }
+void SeqPigEditor::paint (juce::Graphics& g) { g.fillAll (CompactLook::bg); }
 
 void SeqPigEditor::resized()
 {

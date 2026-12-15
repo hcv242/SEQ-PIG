@@ -3,8 +3,8 @@
 
 namespace
 {
-    const juce::Colour bg (0xff1c1d21), listBg (0xff26272c), rowSel (0xff4a4a58), text (0xffe0e0e0),
-                       dim (0xff9a9a9a), star (0xffffc83c), starOff (0xff5a5a5a), outline (0xff3a3b42);
+    const juce::Colour rowSel (0xff4a4a58), text (0xffe6e6ee),
+                       dim (0xff9999a6), star (0xffffc83c), starOff (0xff6a6a78);
     constexpr float fontSize = 10.0f;
     const char* allTags = "All tags";
 
@@ -21,10 +21,8 @@ PresetPage::PresetPage (SeqPigProcessor& p, PresetManager& pm) : proc (p), prese
 {
     auto setupEditor = [this] (juce::TextEditor& e, const juce::String& hint, const juce::String& tip)
     {
-        e.setFont (juce::FontOptions (fontSize));
+        e.setFont (juce::FontOptions (fontSize, juce::Font::bold));
         e.setTextToShowWhenEmpty (hint, dim);
-        e.setColour (juce::TextEditor::backgroundColourId, listBg);
-        e.setColour (juce::TextEditor::outlineColourId, outline);
         e.setIndents (3, 1);
         e.setTooltip (tip);
         addAndMakeVisible (e);
@@ -44,9 +42,6 @@ PresetPage::PresetPage (SeqPigProcessor& p, PresetManager& pm) : proc (p), prese
     addAndMakeVisible (tagFilter);
 
     list.setRowHeight (14);
-    list.setColour (juce::ListBox::backgroundColourId, listBg);
-    list.setColour (juce::ListBox::outlineColourId, outline);
-    list.setOutlineThickness (1);
     addAndMakeVisible (list);
 
     emptyMsg.setFont (juce::FontOptions (fontSize));
@@ -81,11 +76,7 @@ PresetPage::PresetPage (SeqPigProcessor& p, PresetManager& pm) : proc (p), prese
     selectByName (proc.getPresetName());
 }
 
-void PresetPage::paint (juce::Graphics& g)
-{
-    g.setColour (bg);
-    g.fillRoundedRectangle (getLocalBounds().toFloat(), 3.0f);
-}
+void PresetPage::paint (juce::Graphics&) {}
 
 void PresetPage::resized()
 {
@@ -167,8 +158,8 @@ void PresetPage::paintListBoxItem (int row, juce::Graphics& g, int w, int h, boo
     if (selected) g.fillAll (rowSel);
     drawStar (g, { 2.0f, 2.0f, (float) h - 4.0f, (float) h - 4.0f }, p.favorite);
     const bool current = p.name.equalsIgnoreCase (proc.getPresetName());
-    g.setFont (juce::FontOptions (fontSize, current ? juce::Font::bold : juce::Font::plain));
-    g.setColour (text);
+    g.setFont (juce::FontOptions (fontSize, juce::Font::bold));
+    g.setColour (current ? juce::Colour (0xfff2d966) : text);
     g.drawText (p.name, 15, 0, w - 17, h, juce::Justification::centredLeft, true);
 }
 
