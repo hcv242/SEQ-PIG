@@ -14,7 +14,8 @@ public:
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
-    static constexpr float LW = 118.0f, HH = 14.0f;   // label column width, lock-row height
+    static constexpr float LW = 146.0f, HH = 14.0f;
+    static constexpr float AX = 58.0f, AW = 60.0f;    // randomness-amount box: x, width   // label column width, lock-row height
 
 private:
     SeqPigProcessor& proc;
@@ -25,7 +26,7 @@ private:
     enum class Drag { None, Paint, Amount, LaneLen, Scale };
     Drag drag = Drag::None;
     int dragLane = 0, paintVal = 0, startVal = 0;
-    float startY = 0;
+    float startY = 0, startX = 0;
     bool moved = false;
     std::array<int, seqpig::NSTEPS> orig {};
 };

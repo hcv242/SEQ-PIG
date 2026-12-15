@@ -95,7 +95,7 @@ void GridComponent::paint (juce::Graphics& g)
         g.drawText (juce::CharPointer_UTF8 ("\xe2\x97\x82"), juce::Rectangle<float> (38, y, 10, rh), juce::Justification::centred);
         g.drawText (juce::CharPointer_UTF8 ("\xe2\x96\xb8"), juce::Rectangle<float> (48, y, 10, rh), juce::Justification::centred);
         // randomness amount: box with a dice icon and the amount (bar fill = amount)
-        const float bx = 58.0f, bw = 32.0f, bh = 22.0f, by = mid - bh / 2;
+        const float bx = AX, bw = AW, bh = 22.0f, by = mid - bh / 2;
         g.setColour (juce::Colour (0xff33333d)); g.fillRoundedRectangle (bx, by, bw, bh, 2.5f);
         g.setColour (juce::Colour::fromFloatRGBA (ln.r * 0.6f, ln.g * 0.6f, ln.b * 0.6f, 1.0f));
         g.fillRoundedRectangle (bx, by, juce::jmax (0.0f, bw * (float) snap.amt[(size_t) l] / 100.0f), bh, 2.5f);
@@ -105,9 +105,9 @@ void GridComponent::paint (juce::Graphics& g)
         g.drawText (juce::String (snap.amt[(size_t) l]), juce::Rectangle<float> (bx + 15, by, bw - 17, bh), juce::Justification::centredRight);
         g.setFont (juce::FontOptions (9.0f, juce::Font::bold));
         g.setColour (juce::Colour (0xffb3b3bf));
-        g.drawText (snap.div[(size_t) l] > 1 ? "/" + juce::String (snap.div[(size_t) l]) : juce::String ("x1"), juce::Rectangle<float> (93.5f, y, 13, rh), juce::Justification::centredLeft);
+        g.drawText (snap.div[(size_t) l] > 1 ? "/" + juce::String (snap.div[(size_t) l]) : juce::String ("x1"), juce::Rectangle<float> (AX + AW + 3.5f, y, 13, rh), juce::Justification::centredLeft);
         g.setColour (juce::Colour (0xfff2d966));
-        g.drawText (juce::String (snap.llen[(size_t) l]), juce::Rectangle<float> (106, y, 12, rh), juce::Justification::centredLeft);
+        g.drawText (juce::String (snap.llen[(size_t) l]), juce::Rectangle<float> (AX + AW + 16, y, 12, rh), juce::Justification::centredLeft);
 
         for (int i = 0; i < NSTEPS; ++i)
         {
@@ -178,8 +178,8 @@ void GridComponent::mouseDown (const juce::MouseEvent& e)
         if (x < 38) { if (e.mods.isAltDown()) p.resetLane (l); }
         else if (x < 48) p.rotateLane (l, -1);
         else if (x < 58) p.rotateLane (l, 1);
-        else if (x < 91) { drag = Drag::Amount; startY = y; startVal = p.amt[(size_t) l]; }
-        else if (x < 104) { auto& d = p.div[(size_t) l]; d = e.mods.isShiftDown() ? (d <= 1 ? 16 : d - 1) : (d >= 16 ? 1 : d + 1); }
+        else if (x < AX + AW + 1) { drag = Drag::Amount; startY = y; startX = x; startVal = p.amt[(size_t) l]; }
+        else if (x < AX + AW + 14) { auto& d = p.div[(size_t) l]; d = e.mods.isShiftDown() ? (d <= 1 ? 16 : d - 1) : (d >= 16 ? 1 : d + 1); }
         else { drag = Drag::LaneLen; startY = y; startVal = p.llen[(size_t) l]; }
         repaint(); return;
     }
@@ -203,8 +203,13 @@ void GridComponent::mouseDrag (const juce::MouseEvent& e)
     switch (drag)
     {
         case Drag::Amount:
-            if (std::abs (y - startY) > 2) moved = true;
-            if (moved) p.amt[(size_t) l] = juce::jlimit (0, 100, (int) std::lround (startVal + (startY - y)));
+        {
+            // drag up/down (1 per pixel) or left/right (the box width = 100)
+            const float dx = x - startX, dy = startY - y;
+            if (std::abs (dx) > 2 || std::abs (dy) > 2) moved = true;
+            const float delta = std::abs (dx) > std::abs (dy) ? dx * 100.0f / AW : dy;
+            if (moved) p.amt[(size_t) l] = juce::jlimit (0, 100, (int) std::lround ((float) startVal + delta));
+        }
             break;
         case Drag::LaneLen:
             p.llen[(size_t) l] = juce::jlimit (1, 16, (int) std::lround (startVal + (startY - y) / 4));
