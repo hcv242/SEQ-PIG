@@ -1,0 +1,284 @@
+#include "PluginEditor.h"
+
+using namespace seqpig;
+
+// =================================================================== grid
+static juce::Colour laneColour (int l, float alpha = 1.0f)
+{
+    return juce::Colour::fromFloatRGBA (LANES[(size_t) l].r, LANES[(size_t) l].g, LANES[(size_t) l].b, alpha);
+}
+
+void GridComponent::paint (juce::Graphics& g)
+{
+    // copy what we draw under the lock, draw without it
+    const Pattern snap = [this] { const juce::SpinLock::ScopedLockType l (proc.patternLock); return proc.pattern; }();
+    std::array<int, NL> pos {};
+    for (int i = 0; i < NL; ++i) pos[(size_t) i] = proc.shownPos[(size_t) i].load();
+    const bool running = proc.running.load();
+    const float W = (float) getWidth(), rh = rowH(), cw = cellW();
+
+    g.fillAll (juce::Colour::fromFloatRGBA (0.11f, 0.115f, 0.13f, 1.0f));
+    g.setFont (juce::FontOptions (9.0f, juce::Font::bold));
+    g.setColour (running ? juce::Colour (0xff80e680) : juce::Colour (0xff9999a6));
+    g.drawText (running ? juce::String (juce::CharPointer_UTF8 ("\xe2\x96\xb6 RUN")) : juce::String ("STEPS"), 6, 0, 100, (int) HH, juce::Justification::centredLeft);
+
+    for (int i = 0; i < NSTEPS; ++i)
+    {
+        const float x = LW + (float) i * cw;
+        if (snap.lock[(size_t) i]) { g.setColour (juce::Colour::fromFloatRGBA (0.85f, 0.65f, 0.2f, 0.9f)); g.fillRect (x + 1, 1.0f, cw - 2, HH - 2); }
+        g.setColour (i >= snap.P.len ? juce::Colour (0xff595966) : juce::Colour (0xffbfbfcc));
+        g.drawText (snap.lock[(size_t) i] ? juce::String ("L") : juce::String (i + 1), juce::Rectangle<float> (x, 0, cw, HH), juce::Justification::centred);
+    }
+
+    for (int l = 0; l < NL; ++l)
+    {
+        const auto& ln = LANES[(size_t) l];
+        const float y = HH + (float) l * rh, mid = y + rh / 2;
+        const int n = snap.laneLen (l);
+        g.setColour (juce::Colour (0xff33333b)); g.fillRect (0.0f, y, W, 1.0f);
+        // label area: name, rotate arrows, dice amount, divider, lane length
+        g.setFont (juce::FontOptions (10.0f, juce::Font::bold));
+        g.setColour (laneColour (l));
+        g.drawText (ln.name, juce::Rectangle<float> (6, y, 34, rh), juce::Justification::centredLeft);
+        g.setColour (juce::Colour (0xff9999a6));
+        g.drawText (juce::CharPointer_UTF8 ("\xe2\x97\x82"), juce::Rectangle<float> (38, y, 10, rh), juce::Justification::centred);
+        g.drawText (juce::CharPointer_UTF8 ("\xe2\x96\xb8"), juce::Rectangle<float> (48, y, 10, rh), juce::Justification::centred);
+        g.setColour (juce::Colour (0xff33333d)); g.fillRect (61.0f, y + 3, 30.0f, rh - 6);
+        g.setColour (juce::Colour::fromFloatRGBA (ln.r * 0.6f, ln.g * 0.6f, ln.b * 0.6f, 1.0f));
+        g.fillRect (61.0f, y + 3, 30.0f * (float) snap.amt[(size_t) l] / 100.0f, rh - 6);
+        g.setFont (juce::FontOptions (9.0f, juce::Font::bold));
+        g.setColour (juce::Colours::white.withAlpha (0.95f));
+        g.drawText (juce::String (juce::CharPointer_UTF8 ("\xe2\x9a\x84")) + juce::String (snap.amt[(size_t) l]), juce::Rectangle<float> (63, y, 30, rh), juce::Justification::centredLeft);
+        g.setColour (juce::Colour (0xffb3b3bf));
+        g.drawText (snap.div[(size_t) l] > 1 ? "/" + juce::String (snap.div[(size_t) l]) : juce::String ("x1"), juce::Rectangle<float> (92, y, 14, rh), juce::Justification::centredLeft);
+        g.setColour (juce::Colour (0xfff2d966));
+        g.drawText (juce::String (snap.llen[(size_t) l]), juce::Rectangle<float> (105, y, 13, rh), juce::Justification::centredLeft);
+
+        for (int i = 0; i < NSTEPS; ++i)
+        {
+            const float x0 = LW + (float) i * cw, alpha = i < n ? 1.0f : 0.25f;
+            const int v = snap.eff (l, i);
+            g.setColour (juce::Colour::fromFloatRGBA (0.17f, 0.17f, 0.2f, alpha)); g.fillRect (x0 + 1, y + 2, cw - 2, rh - 3);
+            g.setColour (laneColour (l, alpha));
+            if (l == L_ON) { if (v > 0) { g.setColour (laneColour (l, 0.85f * alpha)); g.fillRect (x0 + 3, y + 4, cw - 6, rh - 7); } }
+            else if (l == L_OCT)
+            {
+                const float hh = (rh - 5) / 2 * (float) std::abs (v) / 2.0f;
+                g.fillRect (x0 + 3, v >= 0 ? mid - hh : mid, cw - 6, juce::jmax (1.0f, hh));
+                g.setColour (juce::Colours::white.withAlpha (0.8f * alpha));
+                g.setFont (juce::FontOptions (8.0f));
+                g.drawText ((v > 0 ? "+" : "") + juce::String (v), juce::Rectangle<float> (x0 + 3, y, cw, rh), juce::Justification::centredLeft);
+            }
+            else
+            {
+                const float f = (float) (v - ln.min) / (float) (ln.max - ln.min), bh = juce::jmax (1.0f, (rh - 5) * f);
+                g.fillRect (x0 + 3, y + rh - 2 - bh, cw - 6, bh);
+                if (l == L_PITCH)
+                {
+                    static const char* names[] = { "C","C#","D","D#","E","F","F#","G","G#","A","A#","B","C" };
+                    g.setColour (juce::Colours::white.withAlpha (0.85f * alpha));
+                    g.setFont (juce::FontOptions (8.0f));
+                    g.drawText (snap.P.mode == 0 ? names[juce::jlimit (0, 12, v)] : "-", juce::Rectangle<float> (x0 + 3, y + 2, cw, 10), juce::Justification::centredLeft);
+                }
+            }
+            if (snap.hasGen && snap.gen[(size_t) l][(size_t) i] != snap.base[(size_t) l][(size_t) i])
+            { g.setColour (juce::Colours::white.withAlpha (0.6f)); g.fillRect (x0 + cw - 4, y + 3, 2.0f, 2.0f); }
+        }
+        g.setColour (juce::Colour (0xe6999ea6)); g.fillRect (LW + (float) n * cw - 1, y + 1, 2.0f, rh - 1);
+        if (running && pos[(size_t) l] >= 0)
+        {
+            g.setColour (juce::Colours::white.withAlpha (0.85f));
+            g.drawRect (juce::Rectangle<float> (LW + (float) pos[(size_t) l] * cw + 1, y + 1.5f, cw - 2, rh - 2), 1.5f);
+        }
+    }
+    if (snap.P.mode == 1)
+    {
+        g.setColour (juce::Colour (0xff999999)); g.setFont (juce::FontOptions (7.0f));
+        g.drawText ("ARP", juce::Rectangle<float> (6, HH + rh * L_PITCH + rh - 9, 30, 8), juce::Justification::centredLeft);
+    }
+}
+
+int GridComponent::valueAt (int lane, float y) const
+{
+    const auto& ln = LANES[(size_t) lane];
+    const float top = HH + (float) lane * rowH(), f = 1.0f - (y - top - 2) / (rowH() - 3);
+    return juce::jlimit (ln.min, ln.max, (int) std::lround (ln.min + f * (float) (ln.max - ln.min)));
+}
+
+void GridComponent::mouseDown (const juce::MouseEvent& e)
+{
+    const float x = e.position.x, y = e.position.y;
+    const juce::SpinLock::ScopedLockType lock (proc.patternLock);
+    auto& p = proc.pattern;
+    drag = Drag::None; moved = false;
+    if (y < HH)
+    {
+        if (x >= LW) { int s = (int) ((x - LW) / cellW()); if (s >= 0 && s < NSTEPS) p.lock[(size_t) s] = p.lock[(size_t) s] ? 0 : 1; }
+        repaint(); return;
+    }
+    const int l = juce::jlimit (0, NL - 1, (int) ((y - HH) / rowH()));
+    dragLane = l;
+    if (x < LW)
+    {
+        if (x < 38) { if (e.mods.isAltDown()) p.resetLane (l); }
+        else if (x < 48) p.rotateLane (l, -1);
+        else if (x < 60) p.rotateLane (l, 1);
+        else if (x < 92) { drag = Drag::Amount; startY = y; startVal = p.amt[(size_t) l]; }
+        else if (x < 104) { auto& d = p.div[(size_t) l]; d = e.mods.isShiftDown() ? (d <= 1 ? 16 : d - 1) : (d >= 16 ? 1 : d + 1); }
+        else { drag = Drag::LaneLen; startY = y; startVal = p.llen[(size_t) l]; }
+        repaint(); return;
+    }
+    const int i = juce::jlimit (0, NSTEPS - 1, (int) ((x - LW) / cellW()));
+    if (e.mods.isShiftDown() && l != L_ON)
+    {
+        for (int j = 0; j < NSTEPS; ++j) orig[(size_t) j] = p.eff (l, j);
+        drag = Drag::Scale; startY = y;
+    }
+    else if (l == L_ON) { paintVal = p.eff (l, i) > 0 ? 0 : 1; p.setStep (l, i, paintVal); drag = Drag::Paint; }
+    else { p.setStep (l, i, valueAt (l, y)); drag = Drag::Paint; }
+    repaint();
+}
+
+void GridComponent::mouseDrag (const juce::MouseEvent& e)
+{
+    const float x = e.position.x, y = e.position.y;
+    const juce::SpinLock::ScopedLockType lock (proc.patternLock);
+    auto& p = proc.pattern;
+    const int l = dragLane;
+    switch (drag)
+    {
+        case Drag::Amount:
+            if (std::abs (y - startY) > 2) moved = true;
+            if (moved) p.amt[(size_t) l] = juce::jlimit (0, 100, (int) std::lround (startVal + (startY - y)));
+            break;
+        case Drag::LaneLen:
+            p.llen[(size_t) l] = juce::jlimit (1, 16, (int) std::lround (startVal + (startY - y) / 4));
+            break;
+        case Drag::Scale:
+        {
+            const float fct = 1 + (startY - y) / (rowH() * 2);
+            for (int j = 0; j < NSTEPS; ++j)
+                p.setStep (l, j, juce::jlimit (LANES[(size_t) l].min, LANES[(size_t) l].max, (int) std::lround (orig[(size_t) j] * fct)));
+            break;
+        }
+        case Drag::Paint:
+            if (x >= LW)
+            {
+                const int i = juce::jlimit (0, NSTEPS - 1, (int) ((x - LW) / cellW()));
+                const float top = HH + (float) l * rowH();
+                p.setStep (l, i, l == L_ON ? paintVal : valueAt (l, juce::jlimit (top, top + rowH(), y)));
+            }
+            break;
+        case Drag::None: break;
+    }
+    repaint();
+}
+
+void GridComponent::mouseUp (const juce::MouseEvent&)
+{
+    if (drag == Drag::Amount && ! moved)   // click on the dice: regen this lane
+    {
+        const juce::SpinLock::ScopedLockType lock (proc.patternLock);
+        proc.pattern.regenLaneWithHistory (dragLane);
+    }
+    drag = Drag::None;
+    repaint();
+}
+
+// =================================================================== editor
+void SeqPigEditor::setupLabel (juce::Label& l, const juce::String& text)
+{
+    l.setText (text, juce::dontSendNotification);
+    l.setFont (juce::FontOptions (11.0f));
+    l.setColour (juce::Label::textColourId, juce::Colour (0xffb3b3b3));
+    l.setJustificationType (juce::Justification::centredLeft);
+    addAndMakeVisible (l);
+}
+
+void SeqPigEditor::setupCombo (juce::ComboBox& c, const char* id, const juce::String& tip)
+{
+    if (auto* choice = dynamic_cast<juce::AudioParameterChoice*> (proc.apvts.getParameter (id)))
+        c.addItemList (choice->choices, 1);
+    c.setTooltip (tip);
+    addAndMakeVisible (c);
+    comboAtt.push_back (std::make_unique<APVTS::ComboBoxAttachment> (proc.apvts, id, c));
+}
+
+void SeqPigEditor::setupNumber (juce::Slider& s, const char* id, const juce::String& tip)
+{
+    s.setSliderStyle (juce::Slider::LinearBar);
+    s.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 44, 15);
+    s.setColour (juce::Slider::trackColourId, juce::Colour (0xff3a3a40));
+    s.setTooltip (tip);
+    addAndMakeVisible (s);
+    sliderAtt.push_back (std::make_unique<APVTS::SliderAttachment> (proc.apvts, id, s));
+}
+
+SeqPigEditor::SeqPigEditor (SeqPigProcessor& p) : AudioProcessorEditor (&p), proc (p), grid (p)
+{
+    addAndMakeVisible (grid);
+    grid.setTooltip ("Lanes: On, Pitch, Oct, Vel, Prob, Gate. Click or drag in a lane to set step values; shift-drag scales the lane. "
+                     "Lane label: arrows rotate the lane, click the dice to regen that lane, drag the dice to set its randomness, "
+                     "click x1 or /n for the lane divider (shift-click goes back), drag the yellow number for the lane length, "
+                     "alt-click the name to reset the lane. Click a step number to lock that step from Regen.");
+
+    setupCombo (mode, "mode", "Seq plays the Pitch lane, transposed by the key you hold. Arp plays the held keys in the Arp pattern.");
+    setupCombo (arp, "arppat", "Order in which held keys are played in Arp mode.");
+    setupCombo (play, "playmode", "Poly: notes can overlap. Mono: each note cuts the previous one. Legato: each note overlaps the next (glide).");
+    setupCombo (rate, "rate", "Step length, synced to the host tempo.");
+    setupCombo (dir, "dir", "Playback direction for every lane.");
+    setupCombo (scale, "scale", "Scale used by Regen to pick pitches and by Snap.");
+    setupCombo (autoRegen, "autoregen", "Regenerates the random values automatically at this interval while playing.");
+    setupNumber (len, "len", "Master length (1-16). Each lane plays its own length or this value, whichever is shorter.");
+    setupNumber (swing, "swing", "Delays every second step. 50% = straight, 75% = full shuffle.");
+    setupNumber (velBlend, "velpct", "Mix between the velocity of the key you play (0%) and the Vel lane (100%).");
+    setupNumber (reset, "reset", "Restarts every lane together after this many steps. 0 = off.");
+    setupNumber (transpose, "transpose", "Shifts the Pitch lane in semitones (Seq mode), before Snap.");
+    snap.setTooltip ("On: pitches move to the nearest note of the scale. Off: the Pitch lane plays exactly as drawn.");
+    addAndMakeVisible (snap);
+    snapAtt = std::make_unique<APVTS::ButtonAttachment> (proc.apvts, "snap", snap);
+
+    setupLabel (lPlay, "Play"); setupLabel (lRate, "Rate"); setupLabel (lDir, "Dir"); setupLabel (lLen, "Len");
+    setupLabel (lSwing, "Swing"); setupLabel (lVel, "Vel%"); setupLabel (lReset, "Reset"); setupLabel (lTrsp, "Trsp");
+    setupLabel (lScale, "Scale"); setupLabel (lAuto, "Auto");
+
+    regenB.setTooltip ("New random values for every lane whose dice amount is above 0. Locked steps are kept.");
+    undoB.setTooltip ("Back to the pattern before the last Regen (up to 32 steps).");
+    redoB.setTooltip ("Bring back a Regen you undid.");
+    clearB.setTooltip ("Reset every step to its default. Dice amounts, dividers and lane lengths are kept.");
+    regenB.onClick = [this] { proc.regen(); grid.repaint(); };
+    undoB.onClick  = [this] { proc.undo();  grid.repaint(); };
+    redoB.onClick  = [this] { proc.redo();  grid.repaint(); };
+    clearB.onClick = [this] { proc.clearPattern(); grid.repaint(); };
+    for (auto* b : { &regenB, &undoB, &redoB, &clearB }) addAndMakeVisible (b);
+
+    setSize (768, 169);
+    startTimerHz (30);
+}
+
+void SeqPigEditor::paint (juce::Graphics& g) { g.fillAll (juce::Colour (0xff303030)); }
+
+void SeqPigEditor::resized()
+{
+    grid.setBounds (4, 4, 600, 160);
+    const int A = 612, B = 688, LW = 29, CW = 44;
+    auto at = [] (juce::Component& c, int x, int y, int w, int h) { c.setBounds (x, y, w, h); };
+    at (mode, A, 4, 72, 16);          at (arp, B, 4, 74, 16);
+    at (lPlay, A, 22, LW, 15);        at (play, A + LW, 22, CW, 15);
+    at (lRate, B, 22, LW, 15);        at (rate, B + LW, 22, CW + 2, 15);
+    at (lDir, A, 39, LW, 15);         at (dir, A + LW, 39, CW, 15);
+    at (lLen, B, 39, LW, 15);         at (len, B + LW, 39, CW + 2, 15);
+    at (lSwing, A, 56, LW, 15);       at (swing, A + LW, 56, CW, 15);
+    at (lVel, B, 56, LW, 15);         at (velBlend, B + LW, 56, CW + 2, 15);
+    at (lReset, A, 73, LW, 15);       at (reset, A + LW, 73, CW, 15);
+    at (lTrsp, B, 73, LW, 15);        at (transpose, B + LW, 73, CW + 2, 15);
+    at (lScale, A, 91, LW, 15);       at (scale, A + LW, 91, 75, 15);     at (snap, A + 106, 91, 46, 15);
+    at (lAuto, A, 108, LW, 15);       at (autoRegen, A + LW, 108, CW, 15); at (clearB, B, 108, 74, 15);
+    at (regenB, A, 127, 72, 20);      at (undoB, B, 127, 36, 20);          at (redoB, B + 38, 127, 36, 20);
+}
+
+void SeqPigEditor::timerCallback()
+{
+    const int v = proc.patternVersion.load();
+    if (proc.running.load() || v != lastVersion) { lastVersion = v; grid.repaint(); }
+}

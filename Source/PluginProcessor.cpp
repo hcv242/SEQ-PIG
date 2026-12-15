@@ -1,0 +1,158 @@
+#include "PluginProcessor.h"
+#include "PluginEditor.h"
+
+using namespace seqpig;
+
+static juce::StringArray toArray (const std::vector<const char*>& v)
+{
+    juce::StringArray a;
+    for (auto* s : v) a.add (s);
+    return a;
+}
+
+juce::AudioProcessorValueTreeState::ParameterLayout SeqPigProcessor::createLayout()
+{
+    using namespace juce;
+    juce::StringArray scaleNames;
+    for (auto& s : SCALES) scaleNames.add (s.name);
+
+    std::vector<std::unique_ptr<RangedAudioParameter>> p;
+    p.push_back (std::make_unique<AudioParameterChoice> (ParameterID { "mode", 1 }, "Mode", StringArray { "Seq", "Arp" }, 0));
+    p.push_back (std::make_unique<AudioParameterChoice> (ParameterID { "arppat", 1 }, "Arp Pattern", toArray (ARP_NAMES), 1));
+    p.push_back (std::make_unique<AudioParameterChoice> (ParameterID { "playmode", 1 }, "Play Mode", toArray (PLAY_NAMES), 2));
+    p.push_back (std::make_unique<AudioParameterChoice> (ParameterID { "rate", 1 }, "Rate", toArray (RATE_NAMES), 4));
+    p.push_back (std::make_unique<AudioParameterChoice> (ParameterID { "dir", 1 }, "Direction", toArray (DIR_NAMES), 0));
+    p.push_back (std::make_unique<AudioParameterInt> (ParameterID { "len", 1 }, "Length", 1, 16, 16));
+    p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { "swing", 1 }, "Swing", NormalisableRange<float> (50.0f, 75.0f, 1.0f), 50.0f,
+                                                        AudioParameterFloatAttributes().withLabel ("%")));
+    p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { "velpct", 1 }, "Vel Blend", NormalisableRange<float> (0.0f, 100.0f, 1.0f), 100.0f,
+                                                        AudioParameterFloatAttributes().withLabel ("%")));
+    p.push_back (std::make_unique<AudioParameterInt> (ParameterID { "reset", 1 }, "Reset", 0, 64, 0));
+    p.push_back (std::make_unique<AudioParameterInt> (ParameterID { "transpose", 1 }, "Transpose", -24, 24, 0));
+    p.push_back (std::make_unique<AudioParameterBool> (ParameterID { "snap", 1 }, "Snap to Scale", true));
+    p.push_back (std::make_unique<AudioParameterChoice> (ParameterID { "scale", 1 }, "Scale", scaleNames, 0));
+    p.push_back (std::make_unique<AudioParameterChoice> (ParameterID { "autoregen", 1 }, "Auto Regen", toArray (REGEN_NAMES), 0));
+    return { p.begin(), p.end() };
+}
+
+SeqPigProcessor::SeqPigProcessor()
+    : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+      apvts (*this, nullptr, "PARAMS", createLayout())
+{
+    for (auto& a : shownPos) a.store (-1);
+}
+
+void SeqPigProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
+{
+    const juce::SpinLock::ScopedLockType l (patternLock);
+    scheduler.prepare (sampleRate);
+    midiIn.reserve (256);
+    passThrough.ensureSize (2048);
+    midiOut.reserve (512);
+    juce::ignoreUnused (samplesPerBlock);
+}
+
+void SeqPigProcessor::readParams()
+{
+    auto get = [this] (const char* id) { return apvts.getRawParameterValue (id)->load(); };
+    auto& P = pattern.P;
+    P.mode       = (int) get ("mode");
+    P.arppat     = (int) get ("arppat");
+    P.playmode   = (int) get ("playmode");
+    P.rate       = (int) get ("rate");
+    P.dir        = (int) get ("dir");
+    P.len        = (int) get ("len");
+    P.swing      = get ("swing");
+    P.velpct     = get ("velpct");
+    P.resetsteps = (int) get ("reset");
+    P.transpose  = (int) get ("transpose");
+    P.snap       = get ("snap") > 0.5f;
+    P.scale      = (int) get ("scale");
+    P.autoregen  = (int) get ("autoregen");
+}
+
+void SeqPigProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
+{
+    buffer.clear();   // MIDI only: no audio output
+    const int numSamples = buffer.getNumSamples();
+
+    // host transport
+    HostInfo host;
+    if (auto* ph = getPlayHead())
+    {
+        if (auto pos = ph->getPosition())
+        {
+            host.playing = pos->getIsPlaying();
+            if (auto bpm = pos->getBpm()) host.bpm = *bpm;
+            if (auto ppq = pos->getPpqPosition()) { host.ppq = *ppq; host.ppqValid = true; }
+            host.looping = pos->getIsLooping();
+            if (auto lp = pos->getLoopPoints()) { host.loopStart = lp->ppqStart; host.loopEnd = lp->ppqEnd; }
+        }
+    }
+
+    // split incoming MIDI: notes drive the sequencer, everything else passes through
+    midiIn.clear();
+    passThrough.clear();
+    for (const auto meta : midi)
+    {
+        const auto m = meta.getMessage();
+        if (m.isNoteOn())       { midiIn.push_back ({ meta.samplePosition, m.getNoteNumber(), (int) m.getVelocity() }); outChannel = m.getChannel(); }
+        else if (m.isNoteOff()) midiIn.push_back ({ meta.samplePosition, m.getNoteNumber(), 0 });
+        else                    passThrough.addEvent (m, meta.samplePosition);
+    }
+
+    midiOut.clear();
+    {
+        const juce::SpinLock::ScopedLockType l (patternLock);
+        readParams();
+        scheduler.process (numSamples, host, midiIn, midiOut);
+        if (scheduler.patternChanged) { scheduler.patternChanged = false; ++patternVersion; }
+        running.store (scheduler.isRunning());
+        auto pos = scheduler.playPos();
+        for (int i = 0; i < NL; ++i) shownPos[(size_t) i].store (pos[(size_t) i]);
+    }
+
+    midi.swapWith (passThrough);
+    for (const auto& e : midiOut)
+    {
+        const int s = juce::jlimit (0, juce::jmax (0, numSamples - 1), e.sample);
+        if (e.vel > 0) midi.addEvent (juce::MidiMessage::noteOn (outChannel, e.note, (juce::uint8) e.vel), s);
+        else           midi.addEvent (juce::MidiMessage::noteOff (outChannel, e.note), s);
+    }
+}
+
+// The pattern is stored next to the parameters, so it is saved with the Live set.
+void SeqPigProcessor::getStateInformation (juce::MemoryBlock& destData)
+{
+    auto state = apvts.copyState();
+    juce::String pat;
+    {
+        const juce::SpinLock::ScopedLockType l (patternLock);
+        for (double v : pattern.getState()) pat << juce::String ((int) v) << " ";
+    }
+    state.setProperty ("pattern", pat.trim(), nullptr);
+    if (auto xml = state.createXml())
+        copyXmlToBinary (*xml, destData);
+}
+
+void SeqPigProcessor::setStateInformation (const void* data, int sizeInBytes)
+{
+    auto xml = getXmlFromBinary (data, sizeInBytes);
+    if (xml == nullptr || ! xml->hasTagName (apvts.state.getType())) return;
+    auto state = juce::ValueTree::fromXml (*xml);
+    const auto pat = state.getProperty ("pattern").toString();
+    state.removeProperty ("pattern", nullptr);
+    apvts.replaceState (state);
+
+    juce::StringArray tokens;
+    tokens.addTokens (pat, " ", "");
+    std::vector<double> values;
+    for (auto& t : tokens) if (t.isNotEmpty()) values.push_back (t.getDoubleValue());
+    const juce::SpinLock::ScopedLockType l (patternLock);
+    pattern.setState (values);
+    ++patternVersion;
+}
+
+juce::AudioProcessorEditor* SeqPigProcessor::createEditor() { return new SeqPigEditor (*this); }
+
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new SeqPigProcessor(); }

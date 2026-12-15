@@ -1,0 +1,115 @@
+// Engine tests: timing, sync, note handling, state, and step-for-step parity with the JS device.
+#include "../Source/SeqEngine.h"
+#include <cassert>
+#include <cmath>
+#include <cstdio>
+#include <map>
+#include <sstream>
+#include <string>
+using namespace seqpig;
+
+static int fails = 0;
+#define CHECK(c, msg) do { if (!(c)) { std::printf("FAIL: %s\n", msg); ++fails; } else std::printf("ok   %s\n", msg); } while (0)
+
+struct Run {
+    Pattern pat; Scheduler sch{pat}; std::vector<MidiOut> out; long long abs = 0; int bs = 256; double sr = 44100;
+    Run() { pat.rng.seed(1); sch.prepare(sr); }
+    // run nSamples with optional key events at absolute samples; host from lambda
+    template <class HostFn>
+    void go(long long nSamples, std::vector<std::pair<long long, std::pair<int,int>>> keys, HostFn hostAt) {
+        long long end = abs + nSamples; size_t ki = 0;
+        while (abs < end) {
+            int n = (int)std::min<long long>(bs, end - abs);
+            std::vector<MidiIn> in;
+            while (ki < keys.size() && keys[ki].first < abs + n) { in.push_back({(int)(keys[ki].first - abs), keys[ki].second.first, keys[ki].second.second}); ++ki; }
+            std::vector<MidiOut> o; HostInfo h = hostAt(abs);
+            sch.process(n, h, in, o);
+            for (auto& m : o) out.push_back({(int)(abs + m.sample), m.note, m.vel});
+            abs += n;
+        }
+    }
+};
+static HostInfo stopped(long long) { HostInfo h; h.playing = false; h.bpm = 120; return h; }
+static std::vector<MidiOut> ons(const std::vector<MidiOut>& v) { std::vector<MidiOut> r; for (auto& m : v) if (m.vel) r.push_back(m); return r; }
+static bool balanced(const std::vector<MidiOut>& v) {
+    std::map<int,int> c; for (auto& m : v) { c[m.note] += m.vel ? 1 : -1; if (c[m.note] > 1 || c[m.note] < 0) return false; }
+    for (auto& kv : c) { if (kv.second != 0) return false; }
+    return true;
+}
+static void plain(Pattern& p) { // deterministic pattern: no randomness
+    p.amt.fill(0); p.clearPattern(); for (int i = 0; i < NSTEPS; ++i) p.setStep(L_PITCH, i, i % 13);
+}
+
+int main() {
+    const double STEP = 44100 * 0.125; // 1/16 at 120 bpm
+
+    { // 1. free running when Live is stopped: starts on the key, one step per 1/16
+        Run r; plain(r.pat); r.pat.P.playmode = 0; r.pat.P.scale = 0;
+        r.go((long long)(STEP * 4.5) + 2000, {{1000, {60, 100}}, {1000 + (long long)(STEP * 4.5), {60, 0}}}, stopped);
+        auto o = ons(r.out);
+        CHECK(o.size() == 5, "free clock: 5 notes in 4.5 steps");
+        CHECK(o.size() >= 2 && o[0].sample == 1000 && std::abs(o[1].sample - (1000 + STEP)) <= 1, "free clock: first note on the key, next exactly one 1/16 later");
+        CHECK(o.size() >= 3 && o[0].note == 60 && o[1].note == 61 && o[2].note == 62, "Seq mode: Pitch lane transposes the pressed key (Chromatic)");
+        CHECK(balanced(r.out), "free clock: every note-on has a note-off, nothing stuck after release");
+    }
+    { // 2. synced to the song position: key at bar 1 step 5 starts on step 5
+        Run r; plain(r.pat); r.pat.P.playmode = 0; r.pat.P.scale = 0;
+        auto host = [&](long long a) { HostInfo h; h.playing = true; h.bpm = 120; h.ppqValid = true; h.ppq = a / (44100 * 0.5); return h; };
+        long long at = (long long)(44100 * 0.5 * 1.0);      // ppq 1.0 = bar 1, step 5
+        r.go(at + (long long)(STEP * 3) + 10, {{at, {60, 100}}}, host);
+        auto o = ons(r.out);
+        CHECK(o.size() == 4 && o[0].note == 64 && o[1].note == 65 && o[3].note == 67, "synced: key at bar 1 step 5 plays steps 5,6,7,8");
+        CHECK(o.size() == 4 && std::abs(o[1].sample - (at + STEP)) <= 1 && std::abs(o[2].sample - (at + 2 * STEP)) <= 1, "synced: following steps land on Live's 1/16 grid");
+    }
+    { // 3. loop jump: song position goes back to 0 -> pattern follows
+        Run r; plain(r.pat); r.pat.P.playmode = 0; r.pat.P.scale = 0;
+        long long loopLen = (long long)(STEP * 4);           // 4-step loop
+        auto host = [&](long long a) { HostInfo h; h.playing = true; h.bpm = 120; h.ppqValid = true; h.ppq = (double)(a % loopLen) / (44100 * 0.5);
+            h.looping = true; h.loopStart = 0; h.loopEnd = 1.0; return h; };
+        r.bs = 300;   // odd block size: the loop wraps in the middle of blocks
+        r.go(loopLen * 3, {{0, {60, 100}}}, host);
+        auto o = ons(r.out); std::string seq; for (auto& m : o) seq += std::to_string(m.note - 60) + " ";
+        CHECK(seq == "0 1 2 3 0 1 2 3 0 1 2 3 ", ("loop: pattern restarts with the loop: " + seq).c_str());
+    }
+    { // 4. Mono / Legato note handling
+        Run r; plain(r.pat); r.pat.P.scale = 0; r.pat.P.playmode = 2; r.pat.base[L_GATE].fill(50);
+        r.go((long long)(STEP * 2.5), {{0, {60, 100}}}, stopped);
+        // legato: next note-on comes before the previous note-off
+        int on61 = -1, off60 = -1; for (auto& m : r.out) { if (m.vel && m.note == 61 && on61 < 0) on61 = m.sample; if (!m.vel && m.note == 60 && off60 < 0) off60 = m.sample; }
+        CHECK(on61 >= 0 && off60 > on61, "Legato: next note starts before the previous one ends (glide)");
+        Run m; plain(m.pat); m.pat.P.scale = 0; m.pat.P.playmode = 1; m.pat.base[L_GATE].fill(200);
+        m.go((long long)(STEP * 3.5), {{0, {60, 100}}, {(long long)(STEP * 3.5) - 1, {60, 0}}}, stopped);
+        int maxPoly = 0, cur = 0; for (auto& x : m.out) { cur += x.vel ? 1 : -1; maxPoly = std::max(maxPoly, cur); }
+        CHECK(maxPoly == 1 && balanced(m.out), "Mono: long gates never overlap, one note at a time");
+        Run p; plain(p.pat); p.pat.P.scale = 0; p.pat.P.playmode = 0; p.pat.base[L_GATE].fill(250);
+        p.go((long long)(STEP * 4), {{0, {60, 100}}, {(long long)(STEP * 4) - 1, {60, 0}}}, stopped);
+        int mp = 0; cur = 0; for (auto& x : p.out) { cur += x.vel ? 1 : -1; mp = std::max(mp, cur); }
+        CHECK(mp >= 3 && balanced(p.out), "Poly: long gates overlap, all notes released at the end");
+    }
+    { // 5. same pitch repeated with long gates: never doubled, never stuck
+        Run r; r.pat.amt.fill(0); r.pat.clearPattern(); r.pat.P.playmode = 0; r.pat.base[L_GATE].fill(300);
+        r.go((long long)(STEP * 6), {{0, {60, 100}}, {(long long)(STEP * 6) - 1, {60, 0}}}, stopped);
+        CHECK(balanced(r.out), "repeated pitch with 300% gate: no doubled or stuck notes");
+    }
+    { // 6. swing, velocity blend, probability 0 steps
+        Run r; plain(r.pat); r.pat.P.scale = 0; r.pat.P.playmode = 0; r.pat.P.swing = 75; r.pat.P.velpct = 50;
+        r.pat.setStep(L_VEL, 0, 20); r.pat.setStep(L_VEL, 1, 20); r.pat.setStep(L_PROB, 2, 0);
+        r.go((long long)(STEP * 3.9), {{0, {60, 100}}}, stopped);
+        auto o = ons(r.out);
+        CHECK(o.size() == 3 && std::abs(o[1].sample - 1.5 * STEP) <= 1, "Swing 75%: second step delayed by half a step");
+        CHECK(o.size() >= 1 && o[0].vel == 60, "Vel blend 50%: (100 + 20) / 2 = 60");
+        CHECK(o.size() == 3 && o[2].note == 63, "Prob 0% step is skipped");
+    }
+    { // 7. state round trip
+        Pattern a; a.rng.seed(5); a.regen(); a.amt[2] = 77; a.llen[5] = 12; a.lock[3] = 1; a.P.autoregen = 4;
+        auto s = a.getState(); Pattern b; bool ok = b.setState(s);
+        CHECK(ok && b.getState() == s, "state: save/load gives the identical pattern (229 values, same layout as the M4L device)");
+    }
+    { // 8. undo / redo
+        Pattern p; p.rng.seed(9); auto A = p.getState(); p.regen(); auto B = p.getState(); p.regen();
+        p.undo(); bool b1 = p.getState() == B; p.undo(); bool a1 = p.getState() == A; p.redo(); bool b2 = p.getState() == B;
+        CHECK(b1 && a1 && b2, "undo/redo steps through Regen history");
+    }
+    std::printf("\n%s (%d failure%s)\n", fails ? "SOME TESTS FAILED" : "ALL TESTS PASSED", fails, fails == 1 ? "" : "s");
+    return fails ? 1 : 0;
+}

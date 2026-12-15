@@ -1,0 +1,69 @@
+name: Build SEQ PIG
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  macos:
+    name: macOS VST3 (Apple Silicon + Intel)
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache JUCE download
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: juce-8.0.4-macos
+
+      - name: Configure
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Engine tests
+        run: |
+          cmake --build build --target engine_tests -j 4
+          ./build/engine_tests
+
+      - name: Build VST3
+        run: cmake --build build --config Release --target SEQ_PIG_VST3 -j 4
+
+      - name: Sign (ad-hoc) and package
+        run: |
+          VST="$(find build -name 'SEQ PIG.vst3' -type d -path '*VST3*' | head -1)"
+          echo "Built: $VST"
+          codesign --force --deep --sign - "$VST"
+          lipo -info "$VST/Contents/MacOS/SEQ PIG"
+          mkdir -p dist && cp -R "$VST" dist/
+          cp README.md dist/
+          cd dist && ditto -c -k --keepParent "SEQ PIG.vst3" "SEQ_PIG_VST3_macOS.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SEQ_PIG_VST3_macOS
+          path: dist/SEQ_PIG_VST3_macOS.zip
+
+  windows:
+    name: Windows VST3
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -B build -G "Visual Studio 17 2022" -A x64
+      - name: Engine tests
+        run: |
+          cmake --build build --config Release --target engine_tests
+          ./build/Release/engine_tests.exe
+      - name: Build VST3
+        run: cmake --build build --config Release --target SEQ_PIG_VST3
+      - name: Package
+        shell: pwsh
+        run: |
+          $vst = Get-ChildItem -Path build -Recurse -Directory -Filter "SEQ PIG.vst3" | Where-Object { $_.FullName -like "*VST3*" } | Select-Object -First 1
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Compress-Archive -Path $vst.FullName -DestinationPath dist/SEQ_PIG_VST3_Windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SEQ_PIG_VST3_Windows
+          path: dist/SEQ_PIG_VST3_Windows.zip

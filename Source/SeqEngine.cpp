@@ -1,0 +1,428 @@
+// SeqEngine.cpp - see SeqEngine.h
+#include "SeqEngine.h"
+#include <algorithm>
+#include <cmath>
+
+namespace seqpig {
+
+const std::array<LaneInfo, NL> LANES = {{
+    {"On",    0,   1,   1, 0,  0.86f, 0.86f, 0.86f},
+    {"Pitch", 0,  12,   0, 60, 0.98f, 0.55f, 0.20f},
+    {"Oct",  -2,   2,   0, 20, 0.95f, 0.80f, 0.25f},
+    {"Vel",   1, 127, 100, 35, 0.40f, 0.80f, 0.45f},
+    {"Prob",  0, 100, 100, 0,  0.35f, 0.70f, 0.95f},
+    {"Gate",  5, 400,  50, 0,  0.65f, 0.50f, 0.95f},
+}};
+
+// Note weights read from Pigments' scale editor (Regen picks notes with these
+// probabilities; Snap uses every note with a weight above 0).
+const std::vector<ScaleInfo> SCALES = {
+#include "../scales.inc"
+};
+
+const std::vector<int> RATE_TICKS = {1920, 960, 480, 240, 120, 60, 640, 320, 160, 80, 40, 1440, 720, 360, 180};
+const std::vector<const char*> RATE_NAMES = {"1/1", "1/2", "1/4", "1/8", "1/16", "1/32", "1/2T", "1/4T", "1/8T",
+                                             "1/16T", "1/32T", "1/2D", "1/4D", "1/8D", "1/16D"};
+const std::vector<int> REGEN_TICKS = {0, 120, 240, 480, 960, 1920, 3840, 7680, 15360};
+const std::vector<const char*> REGEN_NAMES = {"Off", "1/16", "1/8", "1/4", "1/2", "1 bar", "2 bars", "4 bars", "8 bars"};
+const std::vector<const char*> ARP_NAMES = {"As Played", "Up", "Down", "Up&Down Inc", "Up&Down Exc", "Random",
+    "Down&Up Inc", "Down&Up Exc", "Converge", "Diverge", "Con&Diverge", "Pinky Up", "Pinky UpDown",
+    "Thumb Up", "Thumb UpDown", "Random Walk", "Random Once"};
+const std::vector<const char*> DIR_NAMES = {"Fwd", "Bwd", "Bounce", "Rand"};
+const std::vector<const char*> PLAY_NAMES = {"Poly", "Mono", "Legato"};
+
+static int clampi(int v, int a, int b) { return v < a ? a : (v > b ? b : v); }
+static long long mod(long long a, long long n) { return ((a % n) + n) % n; }
+
+// =================================================================== Pattern
+Pattern::Pattern() : rng(std::random_device{}()) {
+    initLanes();
+    regenAll(); // like Pigments, start from a random pattern
+}
+
+void Pattern::initLanes() {
+    for (int l = 0; l < NL; ++l) {
+        base[l].fill(LANES[l].def);
+        gen[l].fill(LANES[l].def);
+        amt[l] = LANES[l].amt; div[l] = 1; llen[l] = 16;
+    }
+    lock.fill(0);
+    hasGen = false;
+}
+
+void Pattern::setStep(int l, int i, int v) { base[l][i] = v; gen[l][i] = v; }
+
+void Pattern::clearPattern() {
+    auto a = amt; auto d = div; auto ln = llen;
+    initLanes();
+    amt = a; div = d; llen = ln;
+}
+
+void Pattern::resetLane(int l) { for (int i = 0; i < NSTEPS; ++i) setStep(l, i, LANES[l].def); }
+
+void Pattern::rotateLane(int l, int d) {
+    int n = laneLen(l);
+    auto b = base[l], g = gen[l];
+    for (int i = 0; i < n; ++i) {
+        int src = (int)mod(i - d, n);
+        base[l][i] = b[src]; gen[l][i] = g[src];
+    }
+}
+
+int Pattern::pickDegree() {
+    const auto& w = SCALES[clampi(P.scale, 0, (int)SCALES.size() - 1)].w;
+    double tot = 0; for (double x : w) tot += x;
+    double r = rand01() * tot;
+    for (int i = 0; i < 12; ++i) { r -= w[i]; if (r < 0) return i; }
+    return 0;
+}
+
+int Pattern::snapToScale(int p) const {
+    const auto& w = SCALES[clampi(P.scale, 0, (int)SCALES.size() - 1)].w;
+    int oct = (int)std::floor(p / 12.0), s = p - oct * 12, best = s, bd = 99;
+    for (int d = -6; d <= 6; ++d) {
+        int c = s + d, m = (int)mod(c, 12);
+        if (w[m] > 0 && std::abs(d) < bd) { bd = std::abs(d); best = c; }
+        else if (w[m] > 0 && std::abs(d) == bd && c < best) best = c;
+    }
+    return oct * 12 + best;
+}
+
+void Pattern::regenLane(int l) {
+    if (!hasGen) gen = base;
+    double a = amt[l] / 100.0;
+    int lo = LANES[l].min, hi = LANES[l].max;
+    for (int i = 0; i < NSTEPS; ++i) {
+        if (lock[i]) { gen[l][i] = base[l][i]; continue; }
+        int b = base[l][i], v = b;
+        if (a > 0) {
+            switch (l) {
+                case L_ON: v = (rand01() < a) ? (rand01() < 0.7 ? 1 : 0) : b; break;
+                case L_PITCH:
+                    if (rand01() < a) { v = pickDegree(); if (v == 0 && rand01() < 0.25) v = 12; }
+                    break;
+                case L_OCT:
+                    if (rand01() < a) {
+                        double r = rand01();
+                        v = r < 0.6 ? 0 : (r < 0.8 ? 1 : (r < 0.95 ? -1 : (rand01() < 0.5 ? 2 : -2)));
+                    }
+                    break;
+                default:
+                    v = (int)std::lround(b + a * (lo + rand01() * (hi - lo) - b));
+            }
+        }
+        gen[l][i] = clampi(v, lo, hi);
+    }
+    hasGen = true;
+}
+
+void Pattern::regenAll() { for (int l = 0; l < NL; ++l) if (amt[l] > 0 || !hasGen) regenLane(l); }
+
+void Pattern::pushHist() { hist.push_back({base, gen, hasGen}); if (hist.size() > 32) hist.erase(hist.begin()); fut.clear(); }
+void Pattern::regen() { pushHist(); regenAll(); }
+void Pattern::regenLaneWithHistory(int l) { pushHist(); regenLane(l); }
+bool Pattern::undo() {
+    if (hist.empty()) return false;
+    fut.push_back({base, gen, hasGen});
+    auto s = hist.back(); hist.pop_back();
+    base = s.b; gen = s.g; hasGen = s.h; return true;
+}
+bool Pattern::redo() {
+    if (fut.empty()) return false;
+    hist.push_back({base, gen, hasGen});
+    auto s = fut.back(); fut.pop_back();
+    base = s.b; gen = s.g; hasGen = s.h; return true;
+}
+
+int Pattern::laneLen(int l) const { return std::min(llen[l], P.len); } // polymetry always on; Len caps every lane
+
+int Pattern::laneIndex(Ctx& c, int l, long long tt) {
+    int n = laneLen(l);
+    long long k = (long long)std::floor((double)tt / div[l]);
+    if (n <= 1) return 0;
+    switch (P.dir) {
+        case 1: return n - 1 - (int)mod(k, n);
+        case 2: { long long per = 2LL * n - 2, p = mod(k, per); return (int)(p < n ? p : per - p); }
+        case 3:
+            if (c.lastK[l] != k) { c.lastK[l] = k; c.ridx[l] = (int)(rand01() * n); }
+            return c.ridx[l];
+        default: return (int)mod(k, n);
+    }
+}
+
+std::vector<int> Pattern::arpNotes(const std::vector<int>& held) {
+    std::vector<int> src = held, up = held, dn, o;
+    if (src.empty()) return {};
+    std::sort(up.begin(), up.end());
+    dn.assign(up.rbegin(), up.rend());
+    int n = (int)up.size();
+    auto inner = [](const std::vector<int>& a) { return a.size() < 3 ? std::vector<int>{} : std::vector<int>(a.begin() + 1, a.end() - 1); };
+    auto cat = [](std::vector<int> a, const std::vector<int>& b) { a.insert(a.end(), b.begin(), b.end()); return a; };
+    auto converge = [](const std::vector<int>& s) {
+        std::vector<int> r; int lo = 0, hi = (int)s.size() - 1;
+        while (lo <= hi) { r.push_back(s[lo]); if (hi != lo) r.push_back(s[hi]); ++lo; --hi; }
+        return r;
+    };
+    switch (P.arppat) {
+        case 0: return src;
+        case 1: return up;
+        case 2: return dn;
+        case 3: return cat(up, dn);
+        case 4: return cat(up, inner(dn));
+        case 6: return cat(dn, up);
+        case 7: return cat(dn, inner(up));
+        case 8: return converge(up);
+        case 9: { auto r = converge(up); std::reverse(r.begin(), r.end()); return r; }
+        case 10: { auto r = converge(up); auto rr = r; std::reverse(rr.begin(), rr.end()); return cat(r, inner(rr)); }
+        case 11: case 12: {
+            if (n < 2) return up;
+            std::vector<int> lows(up.begin(), up.end() - 1), seq = lows;
+            if (P.arppat == 12) { auto rv = lows; std::reverse(rv.begin(), rv.end()); seq = cat(lows, inner(rv)); }
+            for (int x : seq) { o.push_back(x); o.push_back(up[n - 1]); }
+            return o;
+        }
+        case 13: case 14: {
+            if (n < 2) return up;
+            std::vector<int> highs(up.begin() + 1, up.end()), seq = highs;
+            if (P.arppat == 14) { auto rv = highs; std::reverse(rv.begin(), rv.end()); seq = cat(highs, inner(rv)); }
+            for (int x : seq) { o.push_back(up[0]); o.push_back(x); }
+            return o;
+        }
+        case 16: {
+            // shuffled once per chord: deterministic shuffle keyed on the chord
+            std::vector<int> r = up;
+            unsigned key = 2166136261u; for (int x : up) key = (key ^ (unsigned)x) * 16777619u;
+            std::mt19937 g(key); std::shuffle(r.begin(), r.end(), g);
+            return r;
+        }
+        default: return up; // 5 Random and 15 Random Walk pick from the sorted notes
+    }
+}
+
+StepEvent Pattern::computeEvent(Ctx& c, const std::vector<int>& held) {
+    StepEvent e;
+    long long t = c.t, tt = P.resetsteps > 0 ? t % P.resetsteps : t;
+    std::array<int, NL> idx{};
+    for (int l = 0; l < NL; ++l) idx[l] = laneIndex(c, l, tt);
+    c.pos = idx;
+    e.play = eff(L_ON, idx[L_ON]) > 0 && rand01() * 100 < eff(L_PROB, idx[L_PROB]);
+    e.rel = 12 * eff(L_OCT, idx[L_OCT]);
+    if (P.mode == 0) {
+        int p = eff(L_PITCH, idx[L_PITCH]) + P.transpose;
+        if (P.snap) p = snapToScale(p);
+        e.rel += p;
+    } else {
+        auto notes = arpNotes(held);
+        if (notes.empty()) e.play = false;
+        else if (e.play) {
+            int n = (int)notes.size();
+            if (P.arppat == 5) e.base = notes[(int)(rand01() * n)];
+            else if (P.arppat == 15) {
+                c.walk = clampi(c.walk + (rand01() < 0.5 ? -1 : 1), 0, n - 1);
+                if (n > 1 && c.walk == c.walkPrev) c.walk = c.walk == 0 ? 1 : c.walk - 1;
+                c.walkPrev = c.walk;
+                e.base = notes[c.walk];
+            } else e.base = notes[c.arpIdx % n];
+            c.arpIdx++;
+        }
+    }
+    e.svel = eff(L_VEL, idx[L_VEL]);
+    e.legato = (P.playmode == 2);
+    e.swing = (t % 2 == 1) ? (2 * P.swing / 100 - 1) : 0;
+    e.gate = std::max(0.01, eff(L_GATE, idx[L_GATE]) / 100.0);
+    return e;
+}
+
+int Pattern::autoRegenEvery() const {
+    int rt = REGEN_TICKS[clampi(P.autoregen, 0, (int)REGEN_TICKS.size() - 1)];
+    return rt ? std::max(1, (int)std::lround((double)rt / RATE_TICKS[P.rate])) : 0;
+}
+
+std::vector<double> Pattern::getState() const {
+    std::vector<double> a{3, hasGen ? 1.0 : 0.0};
+    for (int l = 0; l < NL; ++l) for (int v : base[l]) a.push_back(v);
+    for (int l = 0; l < NL; ++l) for (int v : gen[l]) a.push_back(v);
+    for (int v : amt) a.push_back(v);
+    for (int v : div) a.push_back(v);
+    for (int v : llen) a.push_back(v);
+    for (int v : lock) a.push_back(v);
+    a.push_back(P.autoregen);
+    return a;
+}
+
+bool Pattern::setState(const std::vector<double>& a) {
+    const size_t need = 2 + 2 * NL * NSTEPS + 3 * NL + NSTEPS;
+    if (a.size() < need || (a[0] != 2 && a[0] != 3)) return false;
+    size_t k = 2;
+    hasGen = a[1] > 0;
+    for (int l = 0; l < NL; ++l) for (int i = 0; i < NSTEPS; ++i) base[l][i] = (int)a[k++];
+    for (int l = 0; l < NL; ++l) for (int i = 0; i < NSTEPS; ++i) gen[l][i] = (int)a[k++];
+    for (int l = 0; l < NL; ++l) amt[l] = (int)a[k++];
+    for (int l = 0; l < NL; ++l) div[l] = std::max(1, (int)a[k++]);
+    for (int l = 0; l < NL; ++l) llen[l] = clampi((int)a[k++], 1, 16);
+    for (int i = 0; i < NSTEPS; ++i) lock[i] = (int)a[k++];
+    if (a[0] == 3 && k < a.size()) P.autoregen = clampi((int)a[k++], 0, (int)REGEN_TICKS.size() - 1);
+    hist.clear(); fut.clear();
+    return true;
+}
+
+// =================================================================== Scheduler
+void Scheduler::reset() {
+    running = false; wasPlaying = false; held.clear(); pend.clear();
+    sounding.fill(0); offId.fill(0); monoNote = -1; lastPlayedT = -1; absStart = 0;
+    shownPos.fill(-1);
+}
+
+double Scheduler::stepSamples(const HostInfo& h) const {
+    double bpm = h.bpm > 0 ? h.bpm : 120;
+    return RATE_TICKS[pat.P.rate] / 480.0 * 60.0 / bpm * sr;
+}
+
+void Scheduler::schedule(double at, int note, int vel) {
+    if (vel > 0) {
+        // the same pitch is still scheduled to sound: end it right here first
+        if (offId[note]) { cancelOff(note); pend.push_back({at, note, 0, nextId++}); }
+    }
+    pend.push_back({at, note, vel, nextId++});
+}
+void Scheduler::scheduleOff(double at, int note) {
+    cancelOff(note);
+    offId[note] = nextId;
+    pend.push_back({at, note, 0, nextId++});
+}
+void Scheduler::cancelOff(int note) {
+    if (!offId[note]) return;
+    long long id = offId[note];
+    pend.erase(std::remove_if(pend.begin(), pend.end(), [id](const Pend& p) { return p.id == id; }), pend.end());
+    offId[note] = 0;
+}
+
+void Scheduler::playStep(long long t, double atAbs, const HostInfo& h) {
+    double ss = stepSamples(h);
+    int n = pat.autoRegenEvery();
+    if (n > 0 && t > 0 && t % n == 0) { pat.regen(); patternChanged = true; }
+    ctx.t = t;
+    StepEvent e = pat.computeEvent(ctx, held);
+    shownPos = ctx.pos;
+    lastPlayedT = t;
+    ++playedSteps;
+    if (!e.play) return;
+    int note = std::clamp((e.base < 0 ? root : e.base) + e.rel, 0, 127);
+    double p = pat.P.velpct / 100.0;
+    int vel = std::clamp((int)std::lround(inVel * (1 - p) + e.svel * p), 1, 127);
+    double on = atAbs + e.swing * ss, len = std::max(sr * 0.001, e.gate * ss);
+    if (e.legato) {   // Legato: every note lasts until just after the next step starts (overlap = glide)
+        double nextSwing = ((t + 1) % 2 == 1) ? (2 * pat.P.swing / 100 - 1) * ss : 0;
+        len = std::max(len, ss + nextSwing - e.swing * ss + sr * 0.002);
+    }
+    if (pat.P.playmode == 0) {                       // Poly: overlapping notes allowed
+        schedule(on, note, vel);
+        scheduleOff(on + len, note);
+        return;
+    }
+    // Mono / Legato: one sounding note
+    int M = monoNote;
+    if (M < 0) { schedule(on, note, vel); }
+    else if (e.legato && M != note) { schedule(on, note, vel); scheduleOff(on + sr * 0.001, M); }   // overlap = slide
+    else if (e.legato && M == note) { /* tie: keep the note, just extend it */ }
+    else { scheduleOff(on, M); schedule(on, note, vel); }
+    scheduleOff(on + len, note);
+    monoNote = note;
+}
+
+void Scheduler::startRun(double atAbs, const HostInfo& h) {
+    running = true;
+    ctx = Ctx();
+    if (h.playing && h.ppqValid) {
+        double spp = sr * 60.0 / (h.bpm > 0 ? h.bpm : 120);
+        double ppqAt = h.ppq + (atAbs - absStart) / spp, stepPpq = RATE_TICKS[pat.P.rate] / 480.0;
+        if (h.looping && h.loopEnd > h.loopStart && ppqAt >= h.loopEnd) ppqAt = h.loopStart + (ppqAt - h.loopEnd);
+        long long t0 = std::llround(ppqAt / stepPpq);    // follow Live's song position
+        playStep(std::max(0LL, t0), atAbs, h);
+    } else {
+        playStep(0, atAbs, h);
+        freeT = 1; nextFreeAbs = atAbs + stepSamples(h);
+    }
+}
+
+void Scheduler::stopRun(double atAbs) {
+    running = false;
+    // drop notes that haven't started yet, end everything else now
+    pend.erase(std::remove_if(pend.begin(), pend.end(), [atAbs](const Pend& p) { return p.vel > 0 && p.at >= atAbs; }), pend.end());
+    for (auto& p : pend) if (p.vel == 0 && p.at > atAbs) p.at = atAbs;
+    monoNote = -1;
+    shownPos.fill(-1);
+}
+
+void Scheduler::flushUntil(double endAbs, std::vector<MidiOut>& out) {
+    std::stable_sort(pend.begin(), pend.end(), [](const Pend& a, const Pend& b) {
+        if (a.at != b.at) return a.at < b.at;
+        if ((a.vel == 0) != (b.vel == 0)) return a.vel == 0;   // offs before ons at the same time
+        return a.id < b.id;
+    });
+    size_t i = 0;
+    for (; i < pend.size() && pend[i].at < endAbs; ++i) {
+        const auto& p = pend[i];
+        int s = std::max(0, (int)std::floor(p.at - (double)absStart));
+        if (p.vel > 0) sounding[p.note]++;
+        else {
+            if (sounding[p.note] > 0) sounding[p.note]--;
+            if (offId[p.note] == p.id) offId[p.note] = 0;
+            if (monoNote == p.note && sounding[p.note] == 0 && !offId[p.note]) monoNote = -1;
+        }
+        out.push_back({s, p.note, p.vel});
+    }
+    pend.erase(pend.begin(), pend.begin() + (long)i);
+}
+
+void Scheduler::process(int numSamples, const HostInfo& host, const std::vector<MidiIn>& in, std::vector<MidiOut>& out) {
+    const double absEnd = (double)absStart + numSamples;
+    const bool synced = host.playing && host.ppqValid;
+    const double bpm = host.bpm > 0 ? host.bpm : 120;
+    const double spp = sr * 60.0 / bpm, stepPpq = RATE_TICKS[pat.P.rate] / 480.0;
+
+    if (running && wasPlaying && !host.playing) {          // transport stopped: keep going on the free clock
+        freeT = lastPlayedT + 1; nextFreeAbs = (double)absStart;
+    }
+    wasPlaying = host.playing;
+
+    // synced boundaries: first step boundary at or after the block start. If the host
+    // loop wraps inside this block, boundaries continue from the loop start.
+    double ppqOrigin = host.ppq, sampleOrigin = 0;
+    const bool loops = synced && host.looping && host.loopEnd > host.loopStart;
+    long long k = synced ? (long long)std::ceil(host.ppq / stepPpq - 1e-9) : 0;
+    size_t ii = 0;
+    while (true) {
+        double nb = 1e300;
+        if (synced && loops && k * stepPpq >= host.loopEnd - 1e-9 && ppqOrigin < host.loopEnd) {
+            sampleOrigin += (host.loopEnd - ppqOrigin) * spp;   // where the wrap happens in this block
+            ppqOrigin = host.loopStart;
+            k = (long long)std::ceil(host.loopStart / stepPpq - 1e-9);
+            lastPlayedT = -1;
+        }
+        if (running) nb = synced ? sampleOrigin + (k * stepPpq - ppqOrigin) * spp : nextFreeAbs - (double)absStart;
+        double ni = ii < in.size() ? (double)in[ii].sample : 1e300;
+        if (nb >= numSamples && ni >= numSamples) break;
+        if (ni <= nb) {                                     // key events first (a key on the beat starts the run)
+            const auto& m = in[ii++];
+            double at = (double)absStart + m.sample;
+            auto it = std::find(held.begin(), held.end(), m.note);
+            if (it != held.end()) held.erase(it);
+            if (m.vel > 0) {
+                held.push_back(m.note); root = m.note; inVel = m.vel;
+                if (!running) {
+                    startRun(at, host);
+                    if (synced) k = std::max(k, lastPlayedT + 1);
+                }
+            } else if (held.empty() && running) stopRun(at);
+        } else {
+            double at = (double)absStart + std::max(0.0, nb);
+            if (synced) { if (k != lastPlayedT) playStep(k, at, host); ++k; }
+            else { playStep(freeT++, at, host); nextFreeAbs += stepSamples(host); }
+        }
+    }
+    flushUntil(absEnd, out);
+    absStart += numSamples;
+}
+
+} // namespace seqpig
