@@ -35,6 +35,18 @@ juce::String GridComponent::getTooltip()
     if (p.y < HH && p.x >= LW)
         return "Lock row: click a step number to lock that step (padlock). Regen and Auto Regen never change "
                "locked steps, so you can keep the parts you like and re-roll the rest. Click again to unlock.";
+    if (p.y >= HH && p.x < LW)
+    {
+        const float x = (float) p.x;
+        if (x >= 38 && x < AX) return "Rotate this lane one step left / right.";
+        if (x >= AX && x < AX + AW + 1)
+            return "Randomness amount for Regen. Drag up/down or left/right (or scroll) to set it. Click to re-roll only this lane.";
+        if (x >= AX + AW + 1 && x < DX + DW + 1.5f)
+            return "Clock divider: x1 = this lane moves every step, /2 = every 2nd step, ... Click for a menu, drag up/down or scroll to change.";
+        if (x >= DX + DW + 1.5f)
+            return "Lane length (steps before this lane loops). Click for a menu, drag up/down or scroll to change.";
+        return "Alt-click the lane name to reset this lane.";
+    }
     return SettableTooltipClient::getTooltip();
 }
 
@@ -104,10 +116,16 @@ void GridComponent::paint (juce::Graphics& g)
         g.setColour (juce::Colours::white.withAlpha (0.95f));
         g.drawText (juce::String (snap.amt[(size_t) l]), juce::Rectangle<float> (bx + 15, by, bw - 17, bh), juce::Justification::centredRight);
         g.setFont (juce::FontOptions (9.0f, juce::Font::bold));
-        g.setColour (juce::Colour (0xffb3b3bf));
-        g.drawText (snap.div[(size_t) l] > 1 ? "/" + juce::String (snap.div[(size_t) l]) : juce::String ("x1"), juce::Rectangle<float> (AX + AW + 3.5f, y, 13, rh), juce::Justification::centredLeft);
-        g.setColour (juce::Colour (0xfff2d966));
-        g.drawText (juce::String (snap.llen[(size_t) l]), juce::Rectangle<float> (AX + AW + 16, y, 12, rh), juce::Justification::centredLeft);
+        // clock divider and lane length: small boxes (click = menu, drag up/down or scroll = change)
+        auto smallBox = [&] (float bx, float bw, const juce::String& t, juce::Colour c)
+        {
+            g.setColour (juce::Colour (0xff33333d)); g.fillRoundedRectangle (bx, mid - 11, bw, 22, 2.5f);
+            g.setFont (juce::FontOptions (9.5f, juce::Font::bold));
+            g.setColour (c);
+            g.drawText (t, juce::Rectangle<float> (bx, mid - 11, bw, 22), juce::Justification::centred);
+        };
+        smallBox (DX, DW, snap.div[(size_t) l] > 1 ? "/" + juce::String (snap.div[(size_t) l]) : juce::String ("x1"), juce::Colour (0xffb3b3bf));
+        smallBox (NX, NW, juce::String (snap.llen[(size_t) l]), juce::Colour (0xfff2d966));
 
         for (int i = 0; i < NSTEPS; ++i)
         {
@@ -179,7 +197,7 @@ void GridComponent::mouseDown (const juce::MouseEvent& e)
         else if (x < 48) p.rotateLane (l, -1);
         else if (x < 58) p.rotateLane (l, 1);
         else if (x < AX + AW + 1) { drag = Drag::Amount; startY = y; startX = x; startVal = p.amt[(size_t) l]; }
-        else if (x < AX + AW + 14) { auto& d = p.div[(size_t) l]; d = e.mods.isShiftDown() ? (d <= 1 ? 16 : d - 1) : (d >= 16 ? 1 : d + 1); }
+        else if (x < DX + DW + 1.5f) { drag = Drag::Div; startY = y; startVal = p.div[(size_t) l]; }
         else { drag = Drag::LaneLen; startY = y; startVal = p.llen[(size_t) l]; }
         repaint(); return;
     }
@@ -211,8 +229,13 @@ void GridComponent::mouseDrag (const juce::MouseEvent& e)
             if (moved) p.amt[(size_t) l] = juce::jlimit (0, 100, (int) std::lround ((float) startVal + delta));
         }
             break;
+        case Drag::Div:
+            if (std::abs (y - startY) > 2) moved = true;
+            if (moved) p.div[(size_t) l] = juce::jlimit (1, 16, (int) std::lround (startVal + (startY - y) / 8));
+            break;
         case Drag::LaneLen:
-            p.llen[(size_t) l] = juce::jlimit (1, 16, (int) std::lround (startVal + (startY - y) / 4));
+            if (std::abs (y - startY) > 2) moved = true;
+            if (moved) p.llen[(size_t) l] = juce::jlimit (1, 16, (int) std::lround (startVal + (startY - y) / 6));
             break;
         case Drag::Scale:
         {
@@ -241,7 +264,49 @@ void GridComponent::mouseUp (const juce::MouseEvent&)
         const juce::SpinLock::ScopedLockType lock (proc.patternLock);
         proc.pattern.regenLaneWithHistory (dragLane);
     }
+    if (drag == Drag::Div && ! moved)     showLaneMenu (dragLane, true);
+    if (drag == Drag::LaneLen && ! moved) showLaneMenu (dragLane, false);
     drag = Drag::None;
+    repaint();
+}
+
+void GridComponent::showLaneMenu (int l, bool divider)
+{
+    int cur;
+    { const juce::SpinLock::ScopedLockType lock (proc.patternLock);
+      cur = divider ? proc.pattern.div[(size_t) l] : proc.pattern.llen[(size_t) l]; }
+    juce::PopupMenu m;
+    m.addSectionHeader (juce::String (LANES[(size_t) l].name) + (divider ? ": advance every..." : ": lane length"));
+    for (int v = 1; v <= 16; ++v)
+        m.addItem (v, divider ? (v == 1 ? juce::String ("x1  (every step)") : "/" + juce::String (v) + "  (every " + juce::String (v) + " steps)")
+                              : juce::String (v) + (v == 1 ? " step" : " steps"),
+                   true, v == cur);
+    const float bx = divider ? DX : NX, bw = divider ? DW : NW;
+    const auto r = juce::Rectangle<float> (bx, HH + (float) l * rowH() + rowH() / 2 - 11, bw, 22).toNearestInt();
+    juce::Component::SafePointer<GridComponent> safe (this);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (localAreaToGlobal (r)),
+                     [safe, l, divider] (int v)
+                     {
+                         if (safe == nullptr || v <= 0) return;
+                         { const juce::SpinLock::ScopedLockType lock (safe->proc.patternLock);
+                           (divider ? safe->proc.pattern.div : safe->proc.pattern.llen)[(size_t) l] = v; }
+                         safe->repaint();
+                     });
+}
+
+void GridComponent::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
+{
+    const float x = e.position.x, y = e.position.y;
+    if (y < HH || x < AX || x >= LW || w.deltaY == 0) return;
+    const int l = juce::jlimit (0, NL - 1, (int) ((y - HH) / rowH()));
+    const int d = w.deltaY > 0 ? 1 : -1;
+    {
+        const juce::SpinLock::ScopedLockType lock (proc.patternLock);
+        auto& p = proc.pattern;
+        if (x < AX + AW + 1)          p.amt[(size_t) l]  = juce::jlimit (0, 100, p.amt[(size_t) l] + d * 5);
+        else if (x < DX + DW + 1.5f)  p.div[(size_t) l]  = juce::jlimit (1, 16, p.div[(size_t) l] + d);
+        else                          p.llen[(size_t) l] = juce::jlimit (1, 16, p.llen[(size_t) l] + d);
+    }
     repaint();
 }
 
@@ -339,8 +404,8 @@ void SeqPigEditor::paint (juce::Graphics& g) { g.fillAll (juce::Colour (0xff3030
 
 void SeqPigEditor::resized()
 {
-    grid.setBounds (4, 4, 600, gridH);
-    const int A = 612, B = 688, LW = 29, CW = 44;
+    grid.setBounds (4, 4, 632, gridH);
+    const int A = 644, B = 720, LW = 29, CW = 44;
     auto at = [] (juce::Component& c, int x, int y, int w, int h) { c.setBounds (x, y, w, h); };
     at (mode, A, 4, 72, 16);          at (arp, B, 4, 74, 16);
     at (lPlay, A, 22, LW, 15);        at (play, A + LW, 22, CW, 15);

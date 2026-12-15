@@ -14,8 +14,11 @@ public:
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
-    static constexpr float LW = 146.0f, HH = 14.0f;
-    static constexpr float AX = 58.0f, AW = 60.0f;    // randomness-amount box: x, width   // label column width, lock-row height
+    void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    static constexpr float LW = 170.0f, HH = 14.0f;
+    static constexpr float AX = 58.0f, AW = 60.0f;    // randomness-amount box: x, width
+    static constexpr float DX = 121.0f, DW = 22.0f;   // clock-divider box (x1, /2 ...)
+    static constexpr float NX = 146.0f, NW = 21.0f;   // lane-length box   // label column width, lock-row height
 
 private:
     SeqPigProcessor& proc;
@@ -23,7 +26,8 @@ private:
     float cellW() const { return ((float) getWidth() - LW) / (float) seqpig::NSTEPS; }
     int valueAt (int lane, float y) const;
 
-    enum class Drag { None, Paint, Amount, LaneLen, Scale };
+    enum class Drag { None, Paint, Amount, Div, LaneLen, Scale };
+    void showLaneMenu (int lane, bool divider);
     Drag drag = Drag::None;
     int dragLane = 0, paintVal = 0, startVal = 0;
     float startY = 0, startX = 0;
@@ -89,7 +93,7 @@ private:
     void timerCallback() override;
     SeqPigProcessor& proc;
     CompactLook look;
-    static constexpr int baseW = 768;
+    static constexpr int baseW = 800;
     const int gridH = juce::roundToInt (GridComponent::HH + seqpig::NL * stepRowH);
     const int baseH = gridH + 9;
     static constexpr float uiScale = 1.5f;
