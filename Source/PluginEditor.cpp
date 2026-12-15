@@ -96,7 +96,7 @@ void GridComponent::paint (juce::Graphics& g)
     for (int l = 0; l < NL; ++l)
     {
         const auto& ln = LANES[(size_t) l];
-        const float y = HH + (float) l * rh, mid = y + rh / 2;
+        const float y = HH + (float) rowOf (l) * rh, mid = y + rh / 2;
         const float bt = boxTop (y, rh), bc = bt + 11;   // label-column boxes: top, centre
         const int n = snap.laneLen (l);
         g.setColour (juce::Colour (0xff33333b)); g.fillRect (0.0f, y, W, 1.0f);
@@ -187,14 +187,14 @@ void GridComponent::paint (juce::Graphics& g)
     if (snap.P.mode == 1)
     {
         g.setColour (juce::Colour (0xff999999)); g.setFont (juce::FontOptions (7.0f));
-        g.drawText ("ARP", juce::Rectangle<float> (6, HH + rh * L_PITCH + rh - 9, 30, 8), juce::Justification::centredLeft);
+        g.drawText ("ARP", juce::Rectangle<float> (6, HH + rh * (float) rowOf (L_PITCH) + rh - 9, 30, 8), juce::Justification::centredLeft);
     }
 }
 
 int GridComponent::valueAt (int lane, float y) const
 {
     const auto& ln = LANES[(size_t) lane];
-    const float top = HH + (float) lane * rowH(), f = 1.0f - (y - top - 2) / (rowH() - 3);
+    const float top = HH + (float) rowOf (lane) * rowH(), f = 1.0f - (y - top - 2) / (rowH() - 3);
     return juce::jlimit (ln.min, ln.max, (int) std::lround (ln.min + f * (float) (ln.max - ln.min)));
 }
 
@@ -209,7 +209,7 @@ void GridComponent::mouseDown (const juce::MouseEvent& e)
         if (x >= LW) { int s = (int) ((x - LW) / cellW()); if (s >= 0 && s < NSTEPS) p.lock[(size_t) s] = p.lock[(size_t) s] ? 0 : 1; }
         repaint(); return;
     }
-    const int l = juce::jlimit (0, NL - 1, (int) ((y - HH) / rowH()));
+    const int l = laneAtRow (juce::jlimit (0, NL - 1, (int) ((y - HH) / rowH())));
     dragLane = l;
     if (x < LW)
     {
@@ -268,7 +268,7 @@ void GridComponent::mouseDrag (const juce::MouseEvent& e)
             if (x >= LW)
             {
                 const int i = juce::jlimit (0, NSTEPS - 1, (int) ((x - LW) / cellW()));
-                const float top = HH + (float) l * rowH();
+                const float top = HH + (float) rowOf (l) * rowH();
                 p.setStep (l, i, l == L_ON ? paintVal : valueAt (l, juce::jlimit (top, top + rowH(), y)));
             }
             break;
@@ -302,7 +302,7 @@ void GridComponent::showLaneMenu (int l, bool divider)
                               : juce::String (v) + (v == 1 ? " step" : " steps"),
                    true, v == cur);
     const float bx = divider ? DX : NX, bw = divider ? DW : NW;
-    const auto r = juce::Rectangle<float> (bx, boxTop (HH + (float) l * rowH(), rowH()), bw, 22).toNearestInt();
+    const auto r = juce::Rectangle<float> (bx, boxTop (HH + (float) rowOf (l) * rowH(), rowH()), bw, 22).toNearestInt();
     juce::Component::SafePointer<GridComponent> safe (this);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (localAreaToGlobal (r)),
                      [safe, l, divider] (int v)
@@ -318,7 +318,7 @@ void GridComponent::mouseWheelMove (const juce::MouseEvent& e, const juce::Mouse
 {
     const float x = e.position.x, y = e.position.y;
     if (y < HH || x < AX || x >= LW || w.deltaY == 0) return;
-    const int l = juce::jlimit (0, NL - 1, (int) ((y - HH) / rowH()));
+    const int l = laneAtRow (juce::jlimit (0, NL - 1, (int) ((y - HH) / rowH())));
     const int d = w.deltaY > 0 ? 1 : -1;
     {
         const juce::SpinLock::ScopedLockType lock (proc.patternLock);

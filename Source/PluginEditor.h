@@ -23,6 +23,11 @@ public:
 
 private:
     SeqPigProcessor& proc;
+    // Display order of the tracks (the engine/state order stays On, Pitch, Oct, Vel, Prob, Gate).
+    static constexpr std::array<int, seqpig::NL> ROW_LANE { seqpig::L_ON, seqpig::L_PITCH, seqpig::L_GATE,
+                                                            seqpig::L_OCT, seqpig::L_VEL, seqpig::L_PROB };
+    static int laneAtRow (int row) { return ROW_LANE[(size_t) row]; }
+    static int rowOf (int lane) { for (int r = 0; r < seqpig::NL; ++r) if (ROW_LANE[(size_t) r] == lane) return r; return lane; }
     // top of the label-column boxes in a row: 22 high, sitting a little below centre to leave room for a caption
     static float boxTop (float rowY, float rh) { return rowY + rh / 2 - 7; }
     float rowH() const { return ((float) getHeight() - HH) / (float) seqpig::NL; }
