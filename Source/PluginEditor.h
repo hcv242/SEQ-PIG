@@ -32,7 +32,26 @@ private:
 // Compact dropdowns: smaller text and a slim arrow so short values fit in narrow boxes.
 struct CompactLook : public juce::LookAndFeel_V4
 {
-    juce::Font getComboBoxFont (juce::ComboBox&) override { return juce::FontOptions (11.0f); }
+    static constexpr float textSize = 10.0f;   // matches the grid's lane labels
+    juce::Font getComboBoxFont (juce::ComboBox&) override { return juce::FontOptions (textSize); }
+    juce::Font getTextButtonFont (juce::TextButton&, int) override { return juce::FontOptions (textSize); }
+    juce::Font getPopupMenuFont() override { return juce::FontOptions (12.0f); }
+    void drawToggleButton (juce::Graphics& g, juce::ToggleButton& b, bool highlighted, bool down) override
+    {
+        const float tick = textSize * 1.2f;
+        drawTickBox (g, b, 3.0f, ((float) b.getHeight() - tick) * 0.5f, tick, tick,
+                     b.getToggleState(), b.isEnabled(), highlighted, down);
+        g.setColour (b.findColour (juce::ToggleButton::textColourId).withMultipliedAlpha (b.isEnabled() ? 1.0f : 0.5f));
+        g.setFont (juce::FontOptions (textSize));
+        g.drawFittedText (b.getButtonText(), b.getLocalBounds().withTrimmedLeft (juce::roundToInt (tick) + 7).withTrimmedRight (2),
+                          juce::Justification::centredLeft, 1);
+    }
+    juce::Label* createSliderTextBox (juce::Slider& s) override
+    {
+        auto* l = LookAndFeel_V4::createSliderTextBox (s);
+        l->setFont (juce::FontOptions (textSize));
+        return l;
+    }
     void positionComboBoxText (juce::ComboBox& b, juce::Label& l) override
     {
         l.setBounds (1, 0, b.getWidth() - 10, b.getHeight());

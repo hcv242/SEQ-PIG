@@ -189,7 +189,7 @@ void GridComponent::mouseUp (const juce::MouseEvent&)
 void SeqPigEditor::setupLabel (juce::Label& l, const juce::String& text)
 {
     l.setText (text, juce::dontSendNotification);
-    l.setFont (juce::FontOptions (11.0f));
+    l.setFont (juce::FontOptions (CompactLook::textSize));
     l.setColour (juce::Label::textColourId, juce::Colour (0xffb3b3b3));
     l.setJustificationType (juce::Justification::centredLeft);
     seqPage.addAndMakeVisible (l);
@@ -274,6 +274,7 @@ SeqPigEditor::SeqPigEditor (SeqPigProcessor& p) : AudioProcessorEditor (&p), pro
 
     addAndMakeVisible (content);
     content.setBounds (0, 0, baseW, baseH);
+    sendLookAndFeelChange();   // controls built before they were attached: rebuild them with the compact style
     content.setTransform (juce::AffineTransform::scale (uiScale));
     setSize (juce::roundToInt (baseW * uiScale), juce::roundToInt (baseH * uiScale));
     startTimerHz (30);
