@@ -67,7 +67,7 @@ Settings and the pattern are saved with the Live set.
 
 ## Presets
 
-Click **Presets** (bottom right) to open the presets page; click **Back to Sequencer** to return.
+Click **Presets** (bottom right) to open the presets panel below the sequencer (the window grows); click **Close Presets** to hide it.
 
 - **Save**: type a name and tags (comma separated), then press Save. Using an existing name asks before replacing it.
 - **Load**: double-click a preset, or select it and press Load. **Prev / Next** step through the list.

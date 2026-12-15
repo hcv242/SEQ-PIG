@@ -84,7 +84,7 @@ private:
     void timerCallback() override;
     SeqPigProcessor& proc;
     CompactLook look;
-    static constexpr int baseW = 768, baseH = 169;
+    static constexpr int baseW = 768, baseH = 169, presetH = 150;   // presets panel height (below)
     static constexpr float uiScale = 1.5f;
     juce::Component content;   // holds both pages; scaled by uiScale
     juce::Component seqPage;   // page 1: grid + sequencer controls

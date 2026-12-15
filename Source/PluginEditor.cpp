@@ -261,22 +261,21 @@ SeqPigEditor::SeqPigEditor (SeqPigProcessor& p) : AudioProcessorEditor (&p), pro
     for (auto* b : { &regenB, &undoB, &redoB, &clearB }) seqPage.addAndMakeVisible (b);
 
     // Everything is laid out at the original 768x169 size, then drawn 1.5x larger.
+    // The presets panel sits below the sequencer; the Presets button opens/closes it (the window grows).
     content.addAndMakeVisible (seqPage);
     content.addChildComponent (presetPage);
     seqPage.setBounds (0, 0, baseW, baseH);
-    presetPage.setBounds (0, 0, baseW, baseH);
+    presetPage.setBounds (0, baseH, baseW, presetH);
     presetPage.onPresetLoaded = [this] { grid.repaint(); };
-    pageB.setTooltip ("Switch between the sequencer and the presets page (save, load, tag and favourite presets).");
+    pageB.setTooltip ("Open or close the presets panel below (save, load, tag and favourite presets).");
     pageB.onClick = [this] { showPage (proc.uiPage == 0 ? 1 : 0); };
-    content.addAndMakeVisible (pageB);
+    seqPage.addAndMakeVisible (pageB);
     pageB.setBounds (612, 150, 150, 16);
-    showPage (proc.uiPage);
 
     addAndMakeVisible (content);
-    content.setBounds (0, 0, baseW, baseH);
-    sendLookAndFeelChange();   // controls built before they were attached: rebuild them with the compact style
     content.setTransform (juce::AffineTransform::scale (uiScale));
-    setSize (juce::roundToInt (baseW * uiScale), juce::roundToInt (baseH * uiScale));
+    showPage (proc.uiPage);    // sets the window size
+    sendLookAndFeelChange();   // controls built before they were attached: rebuild them with the compact style
     startTimerHz (30);
 }
 
@@ -304,9 +303,12 @@ void SeqPigEditor::resized()
 void SeqPigEditor::showPage (int page)
 {
     proc.uiPage = page;
-    if (page == 1) presetPage.refresh();     // pick up files added or removed outside the plugin
-    seqPage.setVisible (page == 0);
-    presetPage.setVisible (page == 1);
+    const bool open = page == 1;
+    if (open) presetPage.refresh();     // pick up files added or removed outside the plugin
+    presetPage.setVisible (open);
+    const int h = baseH + (open ? presetH : 0);
+    content.setBounds (0, 0, baseW, h);
+    setSize (juce::roundToInt (baseW * uiScale), juce::roundToInt (h * uiScale));
     shownPresetName = "\x01";
     updatePageButton();
 }
@@ -316,7 +318,7 @@ void SeqPigEditor::updatePageButton()
     const auto name = proc.getPresetName();
     if (name == shownPresetName) return;
     shownPresetName = name;
-    pageB.setButtonText (proc.uiPage == 1 ? juce::String ("Back to Sequencer")
+    pageB.setButtonText (proc.uiPage == 1 ? juce::String ("Close Presets")
                                           : name.isEmpty() ? juce::String ("Presets")
                                                            : "Presets: " + name);
 }

@@ -42,7 +42,7 @@ juce::StringArray TagCloud::getSelected() const
 
 void TagCloud::layoutFor (int width)
 {
-    const juce::Font f (juce::FontOptions (11.0f));
+    const juce::Font f (juce::FontOptions (10.0f));
     int x = 0, y = 0;
     const int h = 15, gap = 3;
     for (auto* b : chips)
@@ -60,7 +60,7 @@ PresetPage::PresetPage (SeqPigProcessor& p, PresetManager& pm) : proc (p), prese
 {
     auto setupEditor = [this] (juce::TextEditor& e, const juce::String& hint, const juce::String& tip)
     {
-        e.setFont (juce::FontOptions (12.0f));
+        e.setFont (juce::FontOptions (10.5f));
         e.setTextToShowWhenEmpty (hint, dim);
         e.setColour (juce::TextEditor::backgroundColourId, listBg);
         e.setColour (juce::TextEditor::outlineColourId, juce::Colour (0xff484848));
@@ -71,7 +71,7 @@ PresetPage::PresetPage (SeqPigProcessor& p, PresetManager& pm) : proc (p), prese
     auto setupLabel = [this] (juce::Label& l, const juce::String& t)
     {
         l.setText (t, juce::dontSendNotification);
-        l.setFont (juce::FontOptions (11.0f));
+        l.setFont (juce::FontOptions (10.0f));
         l.setColour (juce::Label::textColourId, juce::Colour (0xffb3b3b3));
         addAndMakeVisible (l);
     };
@@ -93,7 +93,7 @@ PresetPage::PresetPage (SeqPigProcessor& p, PresetManager& pm) : proc (p), prese
     list.setTooltip ("Click a preset to select it, double-click to load it. Click the star to make it a favourite.");
     addAndMakeVisible (list);
 
-    emptyMsg.setFont (juce::FontOptions (12.0f));
+    emptyMsg.setFont (juce::FontOptions (10.5f));
     emptyMsg.setColour (juce::Label::textColourId, dim);
     emptyMsg.setJustificationType (juce::Justification::centred);
     emptyMsg.setInterceptsMouseClicks (false, false);
@@ -108,7 +108,7 @@ PresetPage::PresetPage (SeqPigProcessor& p, PresetManager& pm) : proc (p), prese
 
     setupLabel (lName, "Name");
     setupLabel (lTags, "Tags");
-    statusLbl.setFont (juce::FontOptions (11.0f));
+    statusLbl.setFont (juce::FontOptions (10.0f));
     statusLbl.setColour (juce::Label::textColourId, dim);
     statusLbl.setJustificationType (juce::Justification::topLeft);
     statusLbl.setMinimumHorizontalScale (1.0f);
@@ -162,26 +162,32 @@ PresetPage::PresetPage (SeqPigProcessor& p, PresetManager& pm) : proc (p), prese
     status ("Presets folder:\n" + PresetManager::folder().getFullPathName());
 }
 
-void PresetPage::paint (juce::Graphics& g) { g.fillAll (bg); }
+void PresetPage::paint (juce::Graphics& g)
+{
+    g.fillAll (bg);
+    g.setColour (juce::Colour (0xff1c1c1c));          // divider from the sequencer above
+    g.fillRect (0, 0, getWidth(), 2);
+}
 
 void PresetPage::resized()
 {
-    search.setBounds (4, 4, 330, 16);
-    favOnly.setBounds (338, 4, 66, 16);
-    list.setBounds (4, 24, 400, 141);
+    const int listH = getHeight() - 30;
+    search.setBounds (4, 6, 330, 16);
+    favOnly.setBounds (338, 6, 66, 16);
+    list.setBounds (4, 26, 400, listH);
     emptyMsg.setBounds (list.getBounds().reduced (8));
 
-    tagTitle.setBounds (408, 4, 196, 16);
-    tagView.setBounds (410, 24, 196, 141);
+    tagTitle.setBounds (408, 6, 196, 16);
+    tagView.setBounds (410, 26, 196, listH);
     tagCloud.layoutFor (tagView.getWidth() - 8);
 
     const int A = 612, B = 688, LW = 29;
-    lName.setBounds (A, 4, LW, 16);   nameEd.setBounds (A + LW, 4, 150 - LW, 16);
-    lTags.setBounds (A, 22, LW, 16);  tagsEd.setBounds (A + LW, 22, 150 - LW, 16);
-    saveB.setBounds (A, 42, 72, 18);      favB.setBounds (B, 42, 74, 18);
-    loadB.setBounds (A, 62, 72, 18);      deleteB.setBounds (B, 62, 74, 18);
-    setTagsB.setBounds (A, 82, 72, 18);   prevB.setBounds (B, 82, 36, 18);  nextB.setBounds (B + 38, 82, 36, 18);
-    statusLbl.setBounds (A - 2, 102, 154, 46);
+    lName.setBounds (A, 6, LW, 16);   nameEd.setBounds (A + LW, 6, 150 - LW, 16);
+    lTags.setBounds (A, 24, LW, 16);  tagsEd.setBounds (A + LW, 24, 150 - LW, 16);
+    saveB.setBounds (A, 44, 72, 18);      favB.setBounds (B, 44, 74, 18);
+    loadB.setBounds (A, 64, 72, 18);      deleteB.setBounds (B, 64, 74, 18);
+    setTagsB.setBounds (A, 84, 72, 18);   prevB.setBounds (B, 84, 36, 18);  nextB.setBounds (B + 38, 84, 36, 18);
+    statusLbl.setBounds (A - 2, 104, 154, getHeight() - 106);
 }
 
 void PresetPage::refresh()
@@ -252,7 +258,7 @@ void PresetPage::paintListBoxItem (int row, juce::Graphics& g, int w, int h, boo
     drawStar (g, { 3.0f, 2.0f, (float) h - 4.0f, (float) h - 4.0f }, p.favorite);
 
     const bool current = p.name.equalsIgnoreCase (proc.getPresetName());
-    g.setFont (juce::FontOptions (12.0f, current ? juce::Font::bold : juce::Font::plain));
+    g.setFont (juce::FontOptions (10.5f, current ? juce::Font::bold : juce::Font::plain));
     g.setColour (text);
     const int tagsW = 150;
     g.drawText (p.name, 20, 0, w - 24 - tagsW, h, juce::Justification::centredLeft, true);
