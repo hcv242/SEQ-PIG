@@ -23,7 +23,7 @@ static void drawDice (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour 
 {
     g.setColour (c);
     g.drawRoundedRectangle (r.reduced (0.6f), r.getWidth() * 0.2f, 1.2f);
-    const float p = r.getWidth() * 0.15f, a = r.getWidth() * 0.3f;
+    const float p = r.getWidth() * 0.14f, a = r.getWidth() * 0.2f;   // pip size, pip offset from centre
     const auto ctr = r.getCentre();
     for (auto o : { juce::Point<float> (-a, -a), { a, -a }, { 0, 0 }, { -a, a }, { a, a } })
         g.fillEllipse (ctr.x + o.x - p / 2, ctr.y + o.y - p / 2, p, p);
