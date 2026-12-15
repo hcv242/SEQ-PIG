@@ -16,8 +16,9 @@ FetchContent_MakeAvailable(JUCE)
 juce_add_plugin(SEQ_PIG
     COMPANY_NAME "SEQ PIG"
     PLUGIN_MANUFACTURER_CODE Sqpg
-    PLUGIN_CODE Sqpg
-    PRODUCT_NAME "SEQ PIG"
+    PLUGIN_CODE Sqpo
+    PRODUCT_NAME "seqpigold"
+    BUNDLE_ID com.seqpig.seqpigold
     FORMATS VST3
     IS_SYNTH TRUE                  # loads on a MIDI track in Live
     NEEDS_MIDI_INPUT TRUE
