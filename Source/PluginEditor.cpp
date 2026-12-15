@@ -60,17 +60,30 @@ void GridComponent::paint (juce::Graphics& g)
     const float W = (float) getWidth(), rh = rowH(), cw = cellW();
 
     g.fillAll (juce::Colour::fromFloatRGBA (0.11f, 0.115f, 0.13f, 1.0f));
+    // header line 1: column captions on the left, lock hint over the steps
+    {
+        const auto cap = juce::Colour (0xff7d7d8a);
+        g.setFont (juce::FontOptions (7.5f, juce::Font::bold));
+        g.setColour (cap);
+        auto caption = [&] (const char* t, float x0, float w)
+        { g.drawText (t, juce::Rectangle<float> (x0 - 10, 0, w + 20, CH), juce::Justification::centred); };
+        caption ("ROTATE", RX, 2 * RW + 1);
+        caption ("DIV", DX, DW);
+        caption ("LENGTH", NX, NW);
+        const auto gold = juce::Colour (0xffc8a24a);
+        drawPadlock (g, { LW + 4, 1.5f, 6.0f, 7.5f }, gold);
+        g.setColour (gold);
+        g.drawText ("LOCK: click a step number to keep that step when you Regen",
+                    juce::Rectangle<float> (LW + 13, 0, W - LW - 13, CH), juce::Justification::centredLeft);
+    }
+
+    // header line 2: STEPS / RUN, and the step numbers (lock buttons)
+    const float ny = CH, nh = HH - CH;
     g.setFont (juce::FontOptions (9.0f, juce::Font::bold));
     g.setColour (running ? juce::Colour (0xff80e680) : juce::Colour (0xff9999a6));
-    g.drawText (running ? juce::String (juce::CharPointer_UTF8 ("\xe2\x96\xb6 RUN")) : juce::String ("STEPS"), 6, 0, 100, (int) HH, juce::Justification::centredLeft);
+    g.drawText (running ? juce::String (juce::CharPointer_UTF8 ("\xe2\x96\xb6 RUN")) : juce::String ("STEPS"),
+                juce::Rectangle<float> (6, ny, 100, nh), juce::Justification::centredLeft);
 
-    // lock row label: "LOCK" + padlock, so it's clear the step numbers lock steps
-    g.setFont (juce::FontOptions (8.0f, juce::Font::bold));
-    g.setColour (juce::Colour (0xffc8a24a));
-    g.drawText ("LOCK", juce::Rectangle<float> (LW - 44, 0, 28, HH), juce::Justification::centredRight);
-    drawPadlock (g, { LW - 13, 3.0f, 7.0f, 8.5f }, juce::Colour (0xffc8a24a));
-
-    g.setFont (juce::FontOptions (9.0f, juce::Font::bold));
     for (int i = 0; i < NSTEPS; ++i)
     {
         const float x = LW + (float) i * cw;
@@ -79,17 +92,19 @@ void GridComponent::paint (juce::Graphics& g)
         if (locked)
         {
             g.setColour (juce::Colour::fromFloatRGBA (0.85f, 0.65f, 0.2f, 0.9f));
-            g.fillRoundedRectangle (x + 1, 1.0f, cw - 2, HH - 2, 2.0f);
+            g.fillRoundedRectangle (x + 1, ny + 1, cw - 2, nh - 2, 2.0f);
             const float tw = juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), num), lw = 6.5f, gap = 2.5f;
             const float sx = x + (cw - (lw + gap + tw)) / 2;
-            drawPadlock (g, { sx, 3.0f, lw, 8.0f }, juce::Colour (0xff1c1d21));
+            drawPadlock (g, { sx, ny + nh / 2 - 4, lw, 8.0f }, juce::Colour (0xff1c1d21));
             g.setColour (juce::Colour (0xff1c1d21));
-            g.drawText (num, juce::Rectangle<float> (sx + lw + gap, 0, tw + 2, HH), juce::Justification::centredLeft);
+            g.drawText (num, juce::Rectangle<float> (sx + lw + gap, ny, tw + 2, nh), juce::Justification::centredLeft);
         }
         else
         {
+            g.setColour (juce::Colour (0xff2b2b33));
+            g.fillRoundedRectangle (x + 1, ny + 1, cw - 2, nh - 2, 2.0f);     // looks clickable
             g.setColour (i >= snap.P.len ? juce::Colour (0xff595966) : juce::Colour (0xffbfbfcc));
-            g.drawText (num, juce::Rectangle<float> (x, 0, cw, HH), juce::Justification::centred);
+            g.drawText (num, juce::Rectangle<float> (x, ny, cw, nh), juce::Justification::centred);
         }
     }
 

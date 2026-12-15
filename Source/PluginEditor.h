@@ -15,7 +15,7 @@ public:
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
-    static constexpr float LW = 150.0f, HH = 14.0f;   // label column = right panel width
+    static constexpr float LW = 150.0f, HH = 26.0f, CH = 11.0f;   // label column (= right panel width), header height, caption line
     static constexpr float RX = 34.0f, RW = 13.0f;    // rotate-left / rotate-right buttons: x of the first, width of each
     static constexpr float AX = 63.0f, AW = 35.0f;    // randomness-amount box: x, width
     static constexpr float DX = 101.0f, DW = 22.0f;   // clock-divider box (x1, /2 ...)
@@ -155,7 +155,7 @@ public:
     void resized() override;
 
     // Height of one step row (before the 1.5x scale). 48 = option E (the original was 24.33).
-    inline static float stepRowH = 48.0f;
+    inline static float stepRowH = 46.0f;
 
 private:
     void timerCallback() override;
