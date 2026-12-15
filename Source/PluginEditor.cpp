@@ -206,12 +206,19 @@ void SeqPigEditor::setupCombo (juce::ComboBox& c, const char* id, const juce::St
 
 void SeqPigEditor::setupNumber (juce::Slider& s, const char* id, const juce::String& tip)
 {
-    s.setSliderStyle (juce::Slider::LinearBar);
+    // Number box: drag up/down to change (like Live), mouse wheel works too, double-click to type.
+    s.setSliderStyle (juce::Slider::LinearBarVertical);
+    s.setSliderSnapsToMousePosition (false);            // relative drag, no jump to the click point
     s.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 44, 15);
-    s.setColour (juce::Slider::trackColourId, juce::Colour (0xff3a3a40));
-    s.setTooltip (tip);
+    s.setColour (juce::Slider::trackColourId, juce::Colours::transparentBlack);   // no fill bar, just the number
+    s.setColour (juce::Slider::backgroundColourId, juce::Colour (0xff3a3a40));
+    s.setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
+    s.setTooltip (tip + " Drag up/down or scroll to change; double-click to type.");
     seqPage.addAndMakeVisible (s);
     sliderAtt.push_back (std::make_unique<APVTS::SliderAttachment> (proc.apvts, id, s));
+    // about 8 px of mouse travel per step, at least 120 px for the whole range
+    const auto range = s.getRange().getLength() / juce::jmax (1e-9, s.getInterval());
+    s.setMouseDragSensitivity (juce::jlimit (120, 400, juce::roundToInt (range * 8.0)));
 }
 
 SeqPigEditor::SeqPigEditor (SeqPigProcessor& p) : AudioProcessorEditor (&p), proc (p), grid (p)
