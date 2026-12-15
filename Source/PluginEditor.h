@@ -10,13 +10,14 @@ class GridComponent : public juce::Component, public juce::SettableTooltipClient
 public:
     explicit GridComponent (SeqPigProcessor& p) : proc (p) {}
     void paint (juce::Graphics&) override;
+    juce::String getTooltip() override;   // explains the lock row when hovering the step numbers
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
+    static constexpr float LW = 118.0f, HH = 14.0f;   // label column width, lock-row height
 
 private:
     SeqPigProcessor& proc;
-    static constexpr float LW = 118.0f, HH = 14.0f;
     float rowH() const { return ((float) getHeight() - HH) / (float) seqpig::NL; }
     float cellW() const { return ((float) getWidth() - LW) / (float) seqpig::NSTEPS; }
     int valueAt (int lane, float y) const;
@@ -80,21 +81,23 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
 
+    // Height of one step row (before the 1.5x scale). 48 = option E (the original was 24.33).
+    inline static float stepRowH = 48.0f;
+
 private:
     void timerCallback() override;
     SeqPigProcessor& proc;
     CompactLook look;
-    static constexpr int baseW = 768, baseH = 169, presetH = 150;   // presets panel height (below)
+    static constexpr int baseW = 768;
+    const int gridH = juce::roundToInt (GridComponent::HH + seqpig::NL * stepRowH);
+    const int baseH = gridH + 9;
     static constexpr float uiScale = 1.5f;
     juce::Component content;   // holds both pages; scaled by uiScale
-    juce::Component seqPage;   // page 1: grid + sequencer controls
+    juce::Component seqPage;   // grid + sequencer controls + preset browser
     GridComponent grid;
     PresetManager presetManager { proc };
     PresetPage presetPage { proc, presetManager };   // page 2
-    juce::TextButton pageB;
-    juce::String shownPresetName { "\x01" };
-    void showPage (int page);
-    void updatePageButton();
+
     juce::TooltipWindow tooltips { this, 600 };
 
     using APVTS = juce::AudioProcessorValueTreeState;

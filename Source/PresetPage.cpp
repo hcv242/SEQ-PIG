@@ -4,7 +4,9 @@
 namespace
 {
     const juce::Colour bg (0xff1c1d21), listBg (0xff26272c), rowSel (0xff4a4a58), text (0xffe0e0e0),
-                       dim (0xff9a9a9a), star (0xffffc83c), starOff (0xff5a5a5a);
+                       dim (0xff9a9a9a), star (0xffffc83c), starOff (0xff5a5a5a), outline (0xff3a3b42);
+    constexpr float fontSize = 10.0f;
+    const char* allTags = "All tags";
 
     void drawStar (juce::Graphics& g, juce::Rectangle<float> r, bool on)
     {
@@ -15,206 +17,115 @@ namespace
     }
 }
 
-// ============================================================== tag cloud
-void TagCloud::setTags (const juce::StringArray& all, const juce::StringArray& selected)
-{
-    chips.clear();
-    for (auto& t : all)
-    {
-        auto* b = chips.add (new juce::TextButton (t));
-        b->setClickingTogglesState (true);
-        b->setToggleState (selected.contains (t), juce::dontSendNotification);
-        b->setColour (juce::TextButton::buttonColourId, juce::Colour (0xff3a3a40));
-        b->setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xffc8962a));
-        b->setColour (juce::TextButton::textColourOnId, juce::Colours::black);
-        b->setTooltip ("Show only presets tagged \"" + t + "\". Turn on several tags to narrow it down further.");
-        b->onClick = [this] { if (onChange) onChange(); };
-        addAndMakeVisible (b);
-    }
-}
-
-juce::StringArray TagCloud::getSelected() const
-{
-    juce::StringArray s;
-    for (auto* b : chips) if (b->getToggleState()) s.add (b->getButtonText());
-    return s;
-}
-
-void TagCloud::layoutFor (int width)
-{
-    const juce::Font f (juce::FontOptions (10.0f));
-    int x = 0, y = 0;
-    const int h = 15, gap = 3;
-    for (auto* b : chips)
-    {
-        const int w = juce::jmin (width, juce::roundToInt (juce::GlyphArrangement::getStringWidth (f, b->getButtonText())) + 14);
-        if (x > 0 && x + w > width) { x = 0; y += h + gap; }
-        b->setBounds (x, y, w, h);
-        x += w + gap;
-    }
-    setSize (width, chips.isEmpty() ? 0 : y + h);
-}
-
-// ============================================================== preset page
 PresetPage::PresetPage (SeqPigProcessor& p, PresetManager& pm) : proc (p), presets (pm)
 {
     auto setupEditor = [this] (juce::TextEditor& e, const juce::String& hint, const juce::String& tip)
     {
-        e.setFont (juce::FontOptions (10.5f));
+        e.setFont (juce::FontOptions (fontSize));
         e.setTextToShowWhenEmpty (hint, dim);
         e.setColour (juce::TextEditor::backgroundColourId, listBg);
-        e.setColour (juce::TextEditor::outlineColourId, juce::Colour (0xff484848));
-        e.setIndents (4, 1);
+        e.setColour (juce::TextEditor::outlineColourId, outline);
+        e.setIndents (3, 1);
         e.setTooltip (tip);
         addAndMakeVisible (e);
     };
-    auto setupLabel = [this] (juce::Label& l, const juce::String& t)
-    {
-        l.setText (t, juce::dontSendNotification);
-        l.setFont (juce::FontOptions (10.0f));
-        l.setColour (juce::Label::textColourId, juce::Colour (0xffb3b3b3));
-        addAndMakeVisible (l);
-    };
-
-    setupEditor (search, "Search names and tags", "Type to show only presets whose name or tags contain this text.");
+    setupEditor (search, "Search presets", "Type to show only presets whose name or tags contain this text.");
     search.onTextChange = [this] { applyFilter(); };
-    setupEditor (nameEd, "Preset name", "Name used when you press Save. Saving with an existing name replaces that preset.");
-    setupEditor (tagsEd, "bass, dark, ...", "Tags for this preset, separated by commas. Used by Save and Set Tags.");
+    setupEditor (nameEd, "Preset name", "Name for Save. Saving with an existing name asks before replacing it. Press Return to save.");
+    setupEditor (tagsEd, "Tags: bass, dark", "Tags separated by commas. Used by Save, and by Tag for the selected preset.");
     nameEd.onReturnKey = [this] { doSave(); };
 
     favOnly.setTooltip ("Show only your favourite presets.");
     favOnly.onClick = [this] { applyFilter(); };
     addAndMakeVisible (favOnly);
 
-    list.setRowHeight (16);
+    tagFilter.setTooltip ("Show only presets with this tag.");
+    tagFilter.onChange = [this] { applyFilter(); };
+    addAndMakeVisible (tagFilter);
+
+    list.setRowHeight (14);
     list.setColour (juce::ListBox::backgroundColourId, listBg);
-    list.setColour (juce::ListBox::outlineColourId, juce::Colour (0xff484848));
+    list.setColour (juce::ListBox::outlineColourId, outline);
     list.setOutlineThickness (1);
-    list.setTooltip ("Click a preset to select it, double-click to load it. Click the star to make it a favourite.");
     addAndMakeVisible (list);
 
-    emptyMsg.setFont (juce::FontOptions (10.5f));
+    emptyMsg.setFont (juce::FontOptions (fontSize));
     emptyMsg.setColour (juce::Label::textColourId, dim);
     emptyMsg.setJustificationType (juce::Justification::centred);
     emptyMsg.setInterceptsMouseClicks (false, false);
     addAndMakeVisible (emptyMsg);
 
-    setupLabel (tagTitle, "Filter by tag");
-    tagView.setViewedComponent (&tagCloud, false);
-    tagView.setScrollBarsShown (true, false);
-    tagView.setScrollBarThickness (6);
-    addAndMakeVisible (tagView);
-    tagCloud.onChange = [this] { applyFilter(); };
-
-    setupLabel (lName, "Name");
-    setupLabel (lTags, "Tags");
-    statusLbl.setFont (juce::FontOptions (10.0f));
-    statusLbl.setColour (juce::Label::textColourId, dim);
-    statusLbl.setJustificationType (juce::Justification::topLeft);
-    statusLbl.setMinimumHorizontalScale (1.0f);
-    addAndMakeVisible (statusLbl);
-
-    favB.setClickingTogglesState (true);
-    favB.setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xffc8962a));
-    favB.setColour (juce::TextButton::textColourOnId, juce::Colours::black);
-
-    saveB.setTooltip ("Save the current pattern and settings under the name above, with the tags above.");
-    loadB.setTooltip ("Load the selected preset (replaces the current pattern and settings).");
-    deleteB.setTooltip ("Move the selected preset to the Trash / Recycle Bin (click twice).");
-    favB.setTooltip ("Favourite on/off for the selected preset (or for the next Save if none is selected).");
-    setTagsB.setTooltip ("Give the selected preset the tags typed above, without changing its pattern.");
+    saveB.setTooltip ("Save the current pattern and settings with the name and tags typed here.");
+    setTagsB.setTooltip ("Give the selected preset the tags typed on the left, without changing its pattern.");
     prevB.setTooltip ("Load the previous preset in the list.");
     nextB.setTooltip ("Load the next preset in the list.");
-
-    saveB.onClick   = [this] { doSave(); };
-    loadB.onClick   = [this] { loadRow (list.getSelectedRow()); };
-    deleteB.onClick = [this] { doDelete(); };
-    favB.onClick    = [this]
-    {
-        if (auto* p = selectedPreset())
-        {
-            const auto name = p->name;
-            presets.setFavorite (*p, favB.getToggleState());
-            refresh();
-            selectByName (name);
-        }
-    };
+    saveB.onClick = [this] { doSave(); };
     setTagsB.onClick = [this]
     {
-        if (auto* p = selectedPreset())
+        if (auto* sel = selectedPreset())
         {
-            const auto name = p->name;
-            presets.setTags (*p, PresetManager::parseTags (tagsEd.getText()));
+            const auto name = sel->name;
+            presets.setTags (*sel, PresetManager::parseTags (tagsEd.getText()));
             refresh();
             selectByName (name);
-            status ("Tags updated for \"" + name + "\".");
+            flash (setTagsB, "Done");
         }
-        else status ("Select a preset first.");
+        else flash (setTagsB, "Select");
     };
-    prevB.onClick = [this] { if (! shown.empty()) loadRow (juce::jmax (0, list.getSelectedRow() - 1)); };
-    nextB.onClick = [this] { if (! shown.empty()) loadRow (juce::jmin ((int) shown.size() - 1, list.getSelectedRow() + 1)); };
-
-    for (auto* b : { &saveB, &loadB, &deleteB, &favB, &setTagsB, &prevB, &nextB }) addAndMakeVisible (b);
+    prevB.onClick = [this] { step (-1); };
+    nextB.onClick = [this] { step (+1); };
+    for (auto* b : { &saveB, &setTagsB, &prevB, &nextB }) addAndMakeVisible (b);
 
     nameEd.setText (proc.getPresetName(), false);
     refresh();
     selectByName (proc.getPresetName());
-    status ("Presets folder:\n" + PresetManager::folder().getFullPathName());
 }
 
 void PresetPage::paint (juce::Graphics& g)
 {
-    g.fillAll (bg);
-    g.setColour (juce::Colour (0xff3a3b42));          // divider from the sequencer above
-    g.fillRect (0, 0, getWidth(), 2);
+    g.setColour (bg);
+    g.fillRoundedRectangle (getLocalBounds().toFloat(), 3.0f);
 }
 
 void PresetPage::resized()
 {
-    const int listH = getHeight() - 30;
-    search.setBounds (4, 6, 330, 16);
-    favOnly.setBounds (338, 6, 66, 16);
-    list.setBounds (4, 26, 400, listH);
-    emptyMsg.setBounds (list.getBounds().reduced (8));
-
-    tagTitle.setBounds (408, 6, 196, 16);
-    tagView.setBounds (410, 26, 196, listH);
-    tagCloud.layoutFor (tagView.getWidth() - 8);
-
-    const int A = 612, B = 688, LW = 29;
-    lName.setBounds (A, 6, LW, 16);   nameEd.setBounds (A + LW, 6, 150 - LW, 16);
-    lTags.setBounds (A, 24, LW, 16);  tagsEd.setBounds (A + LW, 24, 150 - LW, 16);
-    saveB.setBounds (A, 44, 72, 18);      favB.setBounds (B, 44, 74, 18);
-    loadB.setBounds (A, 64, 72, 18);      deleteB.setBounds (B, 64, 74, 18);
-    setTagsB.setBounds (A, 84, 72, 18);   prevB.setBounds (B, 84, 36, 18);  nextB.setBounds (B + 38, 84, 36, 18);
-    statusLbl.setBounds (A - 2, 104, 154, getHeight() - 106);
+    const int W = getWidth(), H = getHeight(), pad = 2, bw = 44, fw = W - 2 * pad - bw - 2;
+    search.setBounds (pad, pad, W - 2 * pad - 42, 15);
+    favOnly.setBounds (W - pad - 40, pad, 40, 15);
+    tagFilter.setBounds (pad, pad + 18, fw, 15);
+    prevB.setBounds (pad + fw + 2, pad + 18, 21, 15);
+    nextB.setBounds (W - pad - 21, pad + 18, 21, 15);
+    const int listTop = pad + 36, bottom = H - pad;
+    tagsEd.setBounds (pad, bottom - 15, fw, 15);     setTagsB.setBounds (pad + fw + 2, bottom - 15, bw, 15);
+    nameEd.setBounds (pad, bottom - 33, fw, 15);     saveB.setBounds (pad + fw + 2, bottom - 33, bw, 15);
+    list.setBounds (pad, listTop, W - 2 * pad, bottom - 36 - listTop);
+    emptyMsg.setBounds (list.getBounds().reduced (4));
 }
 
 void PresetPage::refresh()
 {
-    const auto keepTags = tagCloud.getSelected();
+    const auto keepTag = tagFilter.getText();
     presets.rescan();
-    const auto all = presets.allTags();
-    juce::StringArray sel;
-    for (auto& t : keepTags) if (all.contains (t)) sel.add (t);
-    tagCloud.setTags (all, sel);
-    tagCloud.layoutFor (juce::jmax (40, tagView.getWidth() - 8));
+    tagFilter.clear (juce::dontSendNotification);
+    tagFilter.addItem (allTags, 1);
+    const auto tags = presets.allTags();
+    for (int i = 0; i < tags.size(); ++i) tagFilter.addItem (tags[i], i + 2);
+    const int keep = tags.indexOf (keepTag);
+    tagFilter.setSelectedId (keep >= 0 ? keep + 2 : 1, juce::dontSendNotification);
     applyFilter();
 }
 
 void PresetPage::applyFilter()
 {
     const auto needle = search.getText().trim();
-    const auto tags = tagCloud.getSelected();
+    const auto tag = tagFilter.getSelectedId() > 1 ? tagFilter.getText() : juce::String();
     shown.clear();
     const auto& all = presets.all();
     for (size_t i = 0; i < all.size(); ++i)
     {
         const auto& p = all[i];
         if (favOnly.getToggleState() && ! p.favorite) continue;
-        bool hasAll = true;
-        for (auto& t : tags) if (! p.tags.contains (t)) { hasAll = false; break; }
-        if (! hasAll) continue;
+        if (tag.isNotEmpty() && ! p.tags.contains (tag)) continue;
         if (needle.isNotEmpty() && ! p.name.containsIgnoreCase (needle)
                                 && ! p.tags.joinIntoString (" ").containsIgnoreCase (needle)) continue;
         shown.push_back ((int) i);
@@ -222,12 +133,11 @@ void PresetPage::applyFilter()
     list.updateContent();
     list.repaint();
 
-    if (all.empty())         emptyMsg.setText ("No presets yet.\nType a name on the right and press Save.", juce::dontSendNotification);
-    else if (shown.empty())  emptyMsg.setText ("No presets match the filter.", juce::dontSendNotification);
+    if (all.empty())         emptyMsg.setText ("No presets yet.\nType a name, press Save.", juce::dontSendNotification);
+    else if (shown.empty())  emptyMsg.setText ("Nothing matches.", juce::dontSendNotification);
     else                     emptyMsg.setText ({}, juce::dontSendNotification);
 
-    // keep the selection on the same preset if it is still visible
-    const auto name = selectedName;
+    const auto name = selectedName;     // keep the selection on the same preset if it is still visible
     list.deselectAllRows();
     selectByName (name);
 }
@@ -255,30 +165,50 @@ void PresetPage::paintListBoxItem (int row, juce::Graphics& g, int w, int h, boo
     if (row < 0 || row >= (int) shown.size()) return;
     const auto& p = presets.all()[(size_t) shown[(size_t) row]];
     if (selected) g.fillAll (rowSel);
-    drawStar (g, { 3.0f, 2.0f, (float) h - 4.0f, (float) h - 4.0f }, p.favorite);
-
+    drawStar (g, { 2.0f, 2.0f, (float) h - 4.0f, (float) h - 4.0f }, p.favorite);
     const bool current = p.name.equalsIgnoreCase (proc.getPresetName());
-    g.setFont (juce::FontOptions (10.5f, current ? juce::Font::bold : juce::Font::plain));
+    g.setFont (juce::FontOptions (fontSize, current ? juce::Font::bold : juce::Font::plain));
     g.setColour (text);
-    const int tagsW = 150;
-    g.drawText (p.name, 20, 0, w - 24 - tagsW, h, juce::Justification::centredLeft, true);
-    g.setFont (juce::FontOptions (10.5f));
-    g.setColour (dim);
-    g.drawText (p.tags.joinIntoString (", "), w - tagsW - 4, 0, tagsW, h, juce::Justification::centredRight, true);
+    g.drawText (p.name, 15, 0, w - 17, h, juce::Justification::centredLeft, true);
+}
+
+juce::String PresetPage::getTooltipForRow (int row)
+{
+    if (row < 0 || row >= (int) shown.size()) return {};
+    const auto& p = presets.all()[(size_t) shown[(size_t) row]];
+    return p.name + (p.tags.isEmpty() ? juce::String() : "  [" + p.tags.joinIntoString (", ") + "]")
+         + "\nDouble-click to load. Star = favourite. Right-click for more.";
 }
 
 void PresetPage::listBoxItemClicked (int row, const juce::MouseEvent& e)
 {
-    if (row < 0 || row >= (int) shown.size() || e.x > 18) return;
-    const auto p = presets.all()[(size_t) shown[(size_t) row]];   // copy: the list is rebuilt below
-    presets.setFavorite (p, ! p.favorite);
-    refresh();
-    selectByName (p.name);
+    if (row < 0 || row >= (int) shown.size()) return;
+    const auto p = presets.all()[(size_t) shown[(size_t) row]];   // copy: the list may be rebuilt
+    if (e.mods.isPopupMenu())
+    {
+        list.selectRow (row);
+        juce::PopupMenu m;
+        m.addItem (1, "Load");
+        m.addItem (2, p.favorite ? "Remove from favourites" : "Add to favourites");
+        m.addSeparator();
+        m.addItem (3, "Delete (move to Trash)");
+        juce::Component::SafePointer<PresetPage> safe (this);
+        m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&list).withMousePosition(),
+                         [safe, p, row] (int r)
+                         {
+                             if (safe == nullptr) return;
+                             if (r == 1) safe->loadRow (row);
+                             if (r == 2) safe->toggleFavourite (p);
+                             if (r == 3) safe->deletePreset (p);
+                         });
+        return;
+    }
+    if (e.x <= 14) toggleFavourite (p);
 }
 
 void PresetPage::listBoxItemDoubleClicked (int row, const juce::MouseEvent& e)
 {
-    if (e.x > 18) loadRow (row);
+    if (e.x > 14) loadRow (row);
 }
 
 void PresetPage::selectedRowsChanged (int)
@@ -289,77 +219,83 @@ void PresetPage::selectedRowsChanged (int)
         selectedName = p->name;
         nameEd.setText (p->name, false);
         tagsEd.setText (p->tags.joinIntoString (", "), false);
-        favB.setToggleState (p->favorite, juce::dontSendNotification);
     }
+}
+
+void PresetPage::toggleFavourite (const PresetInfo& p)
+{
+    const auto name = p.name;
+    presets.setFavorite (p, ! p.favorite);
+    refresh();
+    selectByName (name);
+}
+
+void PresetPage::deletePreset (const PresetInfo& p)
+{
+    presets.remove (p);
+    selectedName = {};
+    refresh();
 }
 
 void PresetPage::loadRow (int row)
 {
-    if (row < 0 || row >= (int) shown.size()) { status ("Select a preset first."); return; }
+    if (row < 0 || row >= (int) shown.size()) return;
     const auto p = presets.all()[(size_t) shown[(size_t) row]];
     list.selectRow (row);
+    list.scrollToEnsureRowIsOnscreen (row);
     if (presets.load (p))
     {
-        status ("Loaded \"" + p.name + "\".");
         list.repaint();
         if (onPresetLoaded) onPresetLoaded();
     }
-    else status ("Could not read \"" + p.name + "\".");
+}
+
+void PresetPage::step (int delta)
+{
+    if (shown.empty()) return;
+    const int cur = list.getSelectedRow();
+    const int n = (int) shown.size();
+    loadRow (cur < 0 ? 0 : (cur + delta + n) % n);
 }
 
 void PresetPage::doSave()
 {
     const auto name = nameEd.getText().trim();
-    if (name.isEmpty()) { status ("Type a name first."); nameEd.grabKeyboardFocus(); return; }
-    deleteArmed = false;
+    if (name.isEmpty()) { flash (saveB, "Name?"); nameEd.grabKeyboardFocus(); return; }
     if (presets.indexOf (name) >= 0 && ! saveArmed)
     {
         saveArmed = true;
         saveB.setButtonText ("Replace?");
-        status ("\"" + name + "\" already exists. Click Replace? to overwrite it.");
+        saveB.setTooltip ("\"" + name + "\" already exists. Click again to replace it.");
         startTimer (4000);
         return;
     }
     disarm();
-    if (presets.save (name, PresetManager::parseTags (tagsEd.getText()), favB.getToggleState()))
+    const auto idx = presets.indexOf (name);
+    const bool fav = idx >= 0 && presets.all()[(size_t) idx].favorite;
+    if (presets.save (name, PresetManager::parseTags (tagsEd.getText()), fav))
     {
         selectedName = name;
         refresh();
         selectByName (name);
-        status ("Saved \"" + name + "\".");
+        flash (saveB, "Saved");
     }
-    else status ("Could not save. Check the presets folder:\n" + PresetManager::folder().getFullPathName());
+    else flash (saveB, "Error");
 }
 
-void PresetPage::doDelete()
+void PresetPage::flash (juce::TextButton& b, const juce::String& t)
 {
-    auto* p = selectedPreset();
-    if (p == nullptr) { status ("Select a preset first."); return; }
-    saveArmed = false;
-    if (! deleteArmed)
-    {
-        deleteArmed = true;
-        deleteB.setButtonText ("Sure?");
-        status ("Click Sure? to move \"" + p->name + "\" to the Trash.");
-        startTimer (4000);
-        return;
-    }
-    const auto name = p->name;
-    disarm();
-    presets.remove (*p);
-    selectedName = {};
-    refresh();
-    status ("Moved \"" + name + "\" to the Trash.");
+    b.setButtonText (t);
+    startTimer (1500);
 }
 
 void PresetPage::disarm()
 {
-    saveArmed = deleteArmed = false;
+    saveArmed = false;
     saveB.setButtonText ("Save");
-    deleteB.setButtonText ("Delete");
+    saveB.setTooltip ("Save the current pattern and settings with the name and tags typed here.");
+    setTagsB.setButtonText ("Tag");
     stopTimer();
 }
 
 void PresetPage::timerCallback() { disarm(); }
-
-void PresetPage::status (const juce::String& s) { statusLbl.setText (s, juce::dontSendNotification); }

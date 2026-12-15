@@ -67,13 +67,13 @@ Settings and the pattern are saved with the Live set.
 
 ## Presets
 
-Click **Presets** (bottom right) to open the presets panel below the sequencer (the window grows); click **Close Presets** to hide it.
+The preset browser is in the bottom-right corner, under the sequencer controls.
 
 - **Save**: type a name and tags (comma separated), then press Save. Using an existing name asks before replacing it.
-- **Load**: double-click a preset, or select it and press Load. **Prev / Next** step through the list.
-- **Favourites**: click the star in the list, or the **Fav** button. **Favs only** hides the rest. Favourites sort to the top.
-- **Tags**: click tags under *Filter by tag* to show only presets that have all of them. **Set Tags** retags the selected preset without changing it.
-- **Delete** (click twice) moves the preset to the Trash / Recycle Bin.
+- **Load**: double-click a preset. **< / >** load the previous/next one. Right-click a preset for Load, Favourite and Delete.
+- **Favourites**: click the star in the list. **Favs** hides the rest. Favourites sort to the top.
+- **Tags**: the tag menu shows only presets with that tag. **Tag** gives the selected preset the tags typed next to it, without changing its pattern.
+- **Delete** (right-click menu) moves the preset to the Trash / Recycle Bin.
 
 Preset files (`.seqpig`) are kept in `~/Library/Application Support/SEQ PIG/Presets` (Mac) or `%APPDATA%\SEQ PIG\Presets` (Windows), so you can back them up or share them.
 
@@ -82,3 +82,7 @@ Preset files (`.seqpig`) are kept in `~/Library/Application Support/SEQ PIG/Pres
 14 acid patterns (Acid 1–9, Acid Sour 1–5) are installed into the presets folder the first time the plugin opens, tagged `factory`, `acid` / `acid sour` and `slide`. They use **Poly** play mode. Where the original pattern has a slide, the note before the slide step has a 115% gate, so it overlaps the next note: put your synth in mono/legato mode with glide (portamento) to hear the slides. A long gate into the same pitch ties the notes, like a 303.
 
 Deleted factory presets don't come back. To reinstall them, delete the hidden `.factory-presets-v1` file in the presets folder.
+
+## Locking steps
+
+The top row (marked **LOCK**) holds the step numbers. Click a number to lock that step: it shows a padlock, and Regen / Auto Regen won't change it. Click again to unlock.

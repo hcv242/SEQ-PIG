@@ -8,6 +8,36 @@ static juce::Colour laneColour (int l, float alpha = 1.0f)
     return juce::Colour::fromFloatRGBA (LANES[(size_t) l].r, LANES[(size_t) l].g, LANES[(size_t) l].b, alpha);
 }
 
+// small padlock icon
+static void drawPadlock (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c)
+{
+    g.setColour (c);
+    const float w = r.getWidth(), h = r.getHeight();
+    const float sw = w * 0.6f;
+    g.drawRoundedRectangle (juce::Rectangle<float> (r.getCentreX() - sw / 2, r.getY(), sw, h * 0.75f), sw / 2, juce::jmax (1.0f, w * 0.14f));
+    g.fillRoundedRectangle (juce::Rectangle<float> (r.getX(), r.getY() + h * 0.42f, w, h * 0.58f), w * 0.12f);
+}
+
+// dice icon: rounded square with five pips
+static void drawDice (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c)
+{
+    g.setColour (c);
+    g.drawRoundedRectangle (r.reduced (0.6f), r.getWidth() * 0.2f, 1.2f);
+    const float p = r.getWidth() * 0.15f, a = r.getWidth() * 0.3f;
+    const auto ctr = r.getCentre();
+    for (auto o : { juce::Point<float> (-a, -a), { a, -a }, { 0, 0 }, { -a, a }, { a, a } })
+        g.fillEllipse (ctr.x + o.x - p / 2, ctr.y + o.y - p / 2, p, p);
+}
+
+juce::String GridComponent::getTooltip()
+{
+    const auto p = getMouseXYRelative();
+    if (p.y < HH && p.x >= LW)
+        return "Lock row: click a step number to lock that step (padlock). Regen and Auto Regen never change "
+               "locked steps, so you can keep the parts you like and re-roll the rest. Click again to unlock.";
+    return SettableTooltipClient::getTooltip();
+}
+
 void GridComponent::paint (juce::Graphics& g)
 {
     // copy what we draw under the lock, draw without it
@@ -22,12 +52,33 @@ void GridComponent::paint (juce::Graphics& g)
     g.setColour (running ? juce::Colour (0xff80e680) : juce::Colour (0xff9999a6));
     g.drawText (running ? juce::String (juce::CharPointer_UTF8 ("\xe2\x96\xb6 RUN")) : juce::String ("STEPS"), 6, 0, 100, (int) HH, juce::Justification::centredLeft);
 
+    // lock row label: "LOCK" + padlock, so it's clear the step numbers lock steps
+    g.setFont (juce::FontOptions (8.0f, juce::Font::bold));
+    g.setColour (juce::Colour (0xffc8a24a));
+    g.drawText ("LOCK", juce::Rectangle<float> (LW - 44, 0, 28, HH), juce::Justification::centredRight);
+    drawPadlock (g, { LW - 13, 3.0f, 7.0f, 8.5f }, juce::Colour (0xffc8a24a));
+
+    g.setFont (juce::FontOptions (9.0f, juce::Font::bold));
     for (int i = 0; i < NSTEPS; ++i)
     {
         const float x = LW + (float) i * cw;
-        if (snap.lock[(size_t) i]) { g.setColour (juce::Colour::fromFloatRGBA (0.85f, 0.65f, 0.2f, 0.9f)); g.fillRect (x + 1, 1.0f, cw - 2, HH - 2); }
-        g.setColour (i >= snap.P.len ? juce::Colour (0xff595966) : juce::Colour (0xffbfbfcc));
-        g.drawText (snap.lock[(size_t) i] ? juce::String ("L") : juce::String (i + 1), juce::Rectangle<float> (x, 0, cw, HH), juce::Justification::centred);
+        const bool locked = snap.lock[(size_t) i] != 0;
+        const auto num = juce::String (i + 1);
+        if (locked)
+        {
+            g.setColour (juce::Colour::fromFloatRGBA (0.85f, 0.65f, 0.2f, 0.9f));
+            g.fillRoundedRectangle (x + 1, 1.0f, cw - 2, HH - 2, 2.0f);
+            const float tw = juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), num), lw = 6.5f, gap = 2.5f;
+            const float sx = x + (cw - (lw + gap + tw)) / 2;
+            drawPadlock (g, { sx, 3.0f, lw, 8.0f }, juce::Colour (0xff1c1d21));
+            g.setColour (juce::Colour (0xff1c1d21));
+            g.drawText (num, juce::Rectangle<float> (sx + lw + gap, 0, tw + 2, HH), juce::Justification::centredLeft);
+        }
+        else
+        {
+            g.setColour (i >= snap.P.len ? juce::Colour (0xff595966) : juce::Colour (0xffbfbfcc));
+            g.drawText (num, juce::Rectangle<float> (x, 0, cw, HH), juce::Justification::centred);
+        }
     }
 
     for (int l = 0; l < NL; ++l)
@@ -43,12 +94,17 @@ void GridComponent::paint (juce::Graphics& g)
         g.setColour (juce::Colour (0xff9999a6));
         g.drawText (juce::CharPointer_UTF8 ("\xe2\x97\x82"), juce::Rectangle<float> (38, y, 10, rh), juce::Justification::centred);
         g.drawText (juce::CharPointer_UTF8 ("\xe2\x96\xb8"), juce::Rectangle<float> (48, y, 10, rh), juce::Justification::centred);
-        g.setColour (juce::Colour (0xff33333d)); g.fillRect (61.0f, y + 3, 30.0f, rh - 6);
+        // randomness amount: a dice icon above a box with the amount (bar fill = amount)
+        const float bh = 15.0f, by = mid + 1;
+        g.setColour (juce::Colour (0xff33333d)); g.fillRoundedRectangle (61.0f, by, 30.0f, bh, 2.0f);
         g.setColour (juce::Colour::fromFloatRGBA (ln.r * 0.6f, ln.g * 0.6f, ln.b * 0.6f, 1.0f));
-        g.fillRect (61.0f, y + 3, 30.0f * (float) snap.amt[(size_t) l] / 100.0f, rh - 6);
-        g.setFont (juce::FontOptions (9.0f, juce::Font::bold));
+        g.fillRoundedRectangle (61.0f, by, juce::jmax (0.0f, 30.0f * (float) snap.amt[(size_t) l] / 100.0f), bh, 2.0f);
+        g.setFont (juce::FontOptions (9.5f, juce::Font::bold));
         g.setColour (juce::Colours::white.withAlpha (0.95f));
-        g.drawText (juce::String (juce::CharPointer_UTF8 ("\xe2\x9a\x84")) + juce::String (snap.amt[(size_t) l]), juce::Rectangle<float> (63, y, 30, rh), juce::Justification::centredLeft);
+        g.drawText (juce::String (snap.amt[(size_t) l]), juce::Rectangle<float> (61, by, 30, bh), juce::Justification::centred);
+        drawDice (g, { 76.0f - 6.5f, by - 16.0f, 13.0f, 13.0f },
+                  snap.amt[(size_t) l] > 0 ? laneColour (l).brighter (0.3f) : juce::Colour (0xff9999a6));
+        g.setFont (juce::FontOptions (9.0f, juce::Font::bold));
         g.setColour (juce::Colour (0xffb3b3bf));
         g.drawText (snap.div[(size_t) l] > 1 ? "/" + juce::String (snap.div[(size_t) l]) : juce::String ("x1"), juce::Rectangle<float> (92, y, 14, rh), juce::Justification::centredLeft);
         g.setColour (juce::Colour (0xfff2d966));
@@ -260,21 +316,17 @@ SeqPigEditor::SeqPigEditor (SeqPigProcessor& p) : AudioProcessorEditor (&p), pro
     clearB.onClick = [this] { proc.clearPattern(); grid.repaint(); };
     for (auto* b : { &regenB, &undoB, &redoB, &clearB }) seqPage.addAndMakeVisible (b);
 
-    // Everything is laid out at the original 768x169 size, then drawn 1.5x larger.
-    // The presets panel sits below the sequencer; the Presets button opens/closes it (the window grows).
+    // Laid out in base units, then drawn 1.5x larger. The preset browser sits in the free space
+    // under the sequencer controls (right column), so it is always visible.
     content.addAndMakeVisible (seqPage);
-    content.addChildComponent (presetPage);
     seqPage.setBounds (0, 0, baseW, baseH);
-    presetPage.setBounds (0, baseH, baseW, presetH);
+    seqPage.addAndMakeVisible (presetPage);
     presetPage.onPresetLoaded = [this] { grid.repaint(); };
-    pageB.setTooltip ("Open or close the presets panel below (save, load, tag and favourite presets).");
-    pageB.onClick = [this] { showPage (proc.uiPage == 0 ? 1 : 0); };
-    seqPage.addAndMakeVisible (pageB);
-    pageB.setBounds (612, 150, 150, 16);
 
     addAndMakeVisible (content);
+    content.setBounds (0, 0, baseW, baseH);
     content.setTransform (juce::AffineTransform::scale (uiScale));
-    showPage (proc.uiPage);    // sets the window size
+    setSize (juce::roundToInt (baseW * uiScale), juce::roundToInt (baseH * uiScale));
     sendLookAndFeelChange();   // controls built before they were attached: rebuild them with the compact style
     startTimerHz (30);
 }
@@ -283,7 +335,7 @@ void SeqPigEditor::paint (juce::Graphics& g) { g.fillAll (juce::Colour (0xff3030
 
 void SeqPigEditor::resized()
 {
-    grid.setBounds (4, 4, 600, 160);
+    grid.setBounds (4, 4, 600, gridH);
     const int A = 612, B = 688, LW = 29, CW = 44;
     auto at = [] (juce::Component& c, int x, int y, int w, int h) { c.setBounds (x, y, w, h); };
     at (mode, A, 4, 72, 16);          at (arp, B, 4, 74, 16);
@@ -298,34 +350,11 @@ void SeqPigEditor::resized()
     at (lScale, A, 91, LW, 15);       at (scale, A + LW, 91, 75, 15);     at (snap, A + 106, 91, 46, 15);
     at (lAuto, A, 108, LW, 15);       at (autoRegen, A + LW, 108, CW, 15); at (clearB, B, 108, 74, 15);
     at (regenB, A, 127, 72, 20);      at (undoB, B, 127, 36, 20);          at (redoB, B + 38, 127, 36, 20);
-}
-
-void SeqPigEditor::showPage (int page)
-{
-    proc.uiPage = page;
-    const bool open = page == 1;
-    if (open) presetPage.refresh();     // pick up files added or removed outside the plugin
-    presetPage.setVisible (open);
-    const int h = baseH + (open ? presetH : 0);
-    content.setBounds (0, 0, baseW, h);
-    setSize (juce::roundToInt (baseW * uiScale), juce::roundToInt (h * uiScale));
-    shownPresetName = "\x01";
-    updatePageButton();
-}
-
-void SeqPigEditor::updatePageButton()
-{
-    const auto name = proc.getPresetName();
-    if (name == shownPresetName) return;
-    shownPresetName = name;
-    pageB.setButtonText (proc.uiPage == 1 ? juce::String ("Close Presets")
-                                          : name.isEmpty() ? juce::String ("Presets")
-                                                           : "Presets: " + name);
+    at (presetPage, A, 151, 150, 4 + gridH - 151);   // preset browser fills the rest of the column
 }
 
 void SeqPigEditor::timerCallback()
 {
-    updatePageButton();
     const int v = proc.patternVersion.load();
     if (proc.running.load() || v != lastVersion) { lastVersion = v; grid.repaint(); }
 }

@@ -2,19 +2,9 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "PresetManager.h"
 
-// Clickable tag chips (several can be on; a preset must have all of them to show).
-class TagCloud : public juce::Component
-{
-public:
-    std::function<void()> onChange;
-    void setTags (const juce::StringArray& all, const juce::StringArray& selected);
-    juce::StringArray getSelected() const;
-    void layoutFor (int width);   // sets its own height to fit
-private:
-    juce::OwnedArray<juce::TextButton> chips;
-};
-
-// Second page of the editor: browse, save, tag and favourite presets.
+// Compact preset browser that lives in the free space under the sequencer controls (150 x 155).
+//   search + Favs | tag filter + < > | list (star = favourite, double-click = load, right-click = menu)
+//   Name + Save | Tags + Tag
 class PresetPage : public juce::Component,
                    private juce::ListBoxModel,
                    private juce::Timer
@@ -33,15 +23,18 @@ private:
     void listBoxItemClicked (int row, const juce::MouseEvent&) override;
     void listBoxItemDoubleClicked (int row, const juce::MouseEvent&) override;
     void selectedRowsChanged (int row) override;
+    juce::String getTooltipForRow (int row) override;
     void timerCallback() override;
 
     void applyFilter();
     const PresetInfo* selectedPreset() const;
     void selectByName (const juce::String&);
     void loadRow (int row);
+    void step (int delta);
     void doSave();
-    void doDelete();
-    void status (const juce::String&);
+    void deletePreset (const PresetInfo&);
+    void toggleFavourite (const PresetInfo&);
+    void flash (juce::TextButton&, const juce::String& text);
     void disarm();
 
     SeqPigProcessor& proc;
@@ -50,12 +43,10 @@ private:
     juce::String selectedName;
 
     juce::TextEditor search, nameEd, tagsEd;
-    juce::ToggleButton favOnly { "Favs only" };
+    juce::ToggleButton favOnly { "Favs" };
+    juce::ComboBox tagFilter;
     juce::ListBox list { "Presets", this };
-    juce::Label emptyMsg, tagTitle, lName, lTags, statusLbl;
-    juce::Viewport tagView;
-    TagCloud tagCloud;
-    juce::TextButton saveB { "Save" }, loadB { "Load" }, deleteB { "Delete" }, favB { "Fav" },
-                     setTagsB { "Set Tags" }, prevB { "Prev" }, nextB { "Next" };
-    bool saveArmed = false, deleteArmed = false;
+    juce::Label emptyMsg;
+    juce::TextButton saveB { "Save" }, setTagsB { "Tag" }, prevB { "<" }, nextB { ">" };
+    bool saveArmed = false;
 };

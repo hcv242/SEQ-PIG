@@ -54,7 +54,6 @@ public:
     juce::String getPresetName() const        { const juce::ScopedLock l (nameLock); return presetName; }
     void setPresetName (const juce::String& n) { const juce::ScopedLock l (nameLock); presetName = n; }
 
-    int uiPage = 0;   // 0 = sequencer, 1 = presets (remembered while the plugin is loaded)
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
