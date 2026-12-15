@@ -93,7 +93,7 @@ bool PresetManager::save (const juce::String& rawName, const juce::StringArray& 
 
 void PresetManager::installFactoryPresets()
 {
-    auto marker = folder().getChildFile (".factory-presets-v1");
+    auto marker = folder().getChildFile (".factory-presets-v2");   // new version: (re)write the factory presets
     if (marker.existsAsFile()) return;
     rescan();
 
@@ -105,20 +105,20 @@ void PresetManager::installFactoryPresets()
     };
     for (const auto& fp : FACTORY_PRESETS)
     {
-        if (indexOf (fp.name) >= 0) continue;
         int scaleIdx = 0;
         for (size_t i = 0; i < seqpig::SCALES.size(); ++i)
             if (juce::String (seqpig::SCALES[i].name) == fp.scale) scaleIdx = (int) i;
         set ("mode", 0); set ("playmode", 0); set ("rate", 4); set ("dir", 0); set ("len", 16);
         set ("swing", 50); set ("velpct", (float) fp.velpct); set ("reset", 0); set ("transpose", 0);
-        set ("snap", 1); set ("scale", (float) scaleIdx); set ("autoregen", 0);
+        set ("snap", 1); set ("scale", (float) scaleIdx); set ("autoregen", 0); set ("ccnum", 0);
         {
             auto& pt = tmp.pattern;
             pt.initLanes();
-            const std::array<const std::array<int, 16>*, seqpig::NL> lanes { &fp.on, &fp.pitch, &fp.oct, &fp.vel, &fp.prob, &fp.gate };
-            for (int l = 0; l < seqpig::NL; ++l)
+            const std::pair<int, const std::array<int, 16>*> lanes[] { { seqpig::L_ON, &fp.on }, { seqpig::L_PITCH, &fp.pitch },
+                { seqpig::L_OCT, &fp.oct }, { seqpig::L_VEL, &fp.vel }, { seqpig::L_PROB, &fp.prob }, { seqpig::L_GATE, &fp.gate } };
+            for (const auto& [lane, values] : lanes)
                 for (int i = 0; i < seqpig::NSTEPS; ++i)
-                    pt.setStep (l, i, (*lanes[(size_t) l])[(size_t) i]);
+                    pt.setStep (lane, i, (*values)[(size_t) i]);
         }
         writePreset (fp.name, parseTags (fp.tags), false, tmp.makeStateXml (false));
         rescan();

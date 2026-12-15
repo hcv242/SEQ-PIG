@@ -16,8 +16,8 @@
 namespace seqpig {
 
 constexpr int NSTEPS = 16;
-constexpr int NL = 6;
-enum Lane { L_ON = 0, L_PITCH, L_OCT, L_VEL, L_PROB, L_GATE };
+constexpr int NL = 7;
+enum Lane { L_ON = 0, L_PITCH, L_OCT, L_VEL, L_PROB, L_GATE, L_CC };
 
 struct LaneInfo { const char* name; int min, max, def, amt; float r, g, b; };
 extern const std::array<LaneInfo, NL> LANES;
@@ -48,6 +48,7 @@ struct Params {
     int len = 16;        // master length (caps every lane)
     int resetsteps = 0;
     int autoregen = 0;   // index into REGEN_TICKS
+    int ccnum = -1;      // CC track's controller number, -1 = off
 };
 
 // Per-run playback context (positions for random directions, arp counter)
@@ -117,7 +118,7 @@ private:
 };
 
 // MIDI event out of the scheduler: vel 0 = note off
-struct MidiOut { int sample; int note; int vel; };
+struct MidiOut { int sample; int note; int vel; bool cc = false; };   // cc: note = controller, vel = value
 struct MidiIn { int sample; int note; int vel; };
 struct HostInfo {
     bool playing = false; double bpm = 120; double ppq = 0; bool ppqValid = false;
@@ -147,7 +148,8 @@ private:
     long long lastPlayedT = -1;
     long long freeT = 0; double nextFreeAbs = 0;
     std::array<int, NL> shownPos{};
-    struct Pend { double at; int note; int vel; long long id; };
+    struct Pend { double at; int note; int vel; long long id; bool cc = false; };
+    int lastCCValue = -1, lastCCNum = -1;  // only send the CC when it changes
     std::vector<Pend> pend;
     long long nextId = 1;
     std::array<int, 128> sounding{};       // how many note-ons are active per pitch

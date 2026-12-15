@@ -12,6 +12,7 @@ const std::array<LaneInfo, NL> LANES = {{
     {"Vel",   1, 127, 100, 35, 0.40f, 0.80f, 0.45f},
     {"Prob",  0, 100, 100, 0,  0.65f, 0.50f, 0.95f},
     {"Gate",  5, 400,  50, 0,  0.35f, 0.70f, 0.95f},
+    {"CC",    0, 127,  64, 0,  0.95f, 0.45f, 0.65f},
 }};
 
 // Note weights read from Pigments' scale editor (Regen picks notes with these
@@ -239,7 +240,7 @@ int Pattern::autoRegenEvery() const {
 }
 
 std::vector<double> Pattern::getState() const {
-    std::vector<double> a{3, hasGen ? 1.0 : 0.0};
+    std::vector<double> a{4, hasGen ? 1.0 : 0.0};
     for (int l = 0; l < NL; ++l) for (int v : base[l]) a.push_back(v);
     for (int l = 0; l < NL; ++l) for (int v : gen[l]) a.push_back(v);
     for (int v : amt) a.push_back(v);
@@ -252,7 +253,7 @@ std::vector<double> Pattern::getState() const {
 
 bool Pattern::setState(const std::vector<double>& a) {
     const size_t need = 2 + 2 * NL * NSTEPS + 3 * NL + NSTEPS;
-    if (a.size() < need || (a[0] != 2 && a[0] != 3)) return false;
+    if (a.size() < need || a[0] != 4) return false;
     size_t k = 2;
     hasGen = a[1] > 0;
     for (int l = 0; l < NL; ++l) for (int i = 0; i < NSTEPS; ++i) base[l][i] = (int)a[k++];
@@ -261,7 +262,7 @@ bool Pattern::setState(const std::vector<double>& a) {
     for (int l = 0; l < NL; ++l) div[l] = std::max(1, (int)a[k++]);
     for (int l = 0; l < NL; ++l) llen[l] = clampi((int)a[k++], 1, 16);
     for (int i = 0; i < NSTEPS; ++i) lock[i] = (int)a[k++];
-    if (a[0] == 3 && k < a.size()) P.autoregen = clampi((int)a[k++], 0, (int)REGEN_TICKS.size() - 1);
+    if (k < a.size()) P.autoregen = clampi((int)a[k++], 0, (int)REGEN_TICKS.size() - 1);
     hist.clear(); fut.clear();
     return true;
 }
@@ -306,6 +307,13 @@ void Scheduler::playStep(long long t, double atAbs, const HostInfo& h) {
     shownPos = ctx.pos;
     lastPlayedT = t;
     ++playedSteps;
+    if (pat.P.ccnum >= 0) {          // CC track: sent on every step, notes or not, when the value changes
+        const int v = std::clamp(pat.eff(L_CC, ctx.pos[L_CC]), 0, 127);
+        if (v != lastCCValue || pat.P.ccnum != lastCCNum) {
+            pend.push_back({atAbs + e.swing * ss, pat.P.ccnum, v, nextId++, true});
+            lastCCValue = v; lastCCNum = pat.P.ccnum;
+        }
+    }
     if (!e.play) return;
     int note = std::clamp((e.base < 0 ? root : e.base) + e.rel, 0, 127);
     double p = pat.P.velpct / 100.0;
@@ -339,6 +347,7 @@ void Scheduler::playStep(long long t, double atAbs, const HostInfo& h) {
 void Scheduler::startRun(double atAbs, const HostInfo& h) {
     running = true;
     ctx = Ctx();
+    lastCCValue = -1;
     if (h.playing && h.ppqValid) {
         double spp = sr * 60.0 / (h.bpm > 0 ? h.bpm : 120);
         double ppqAt = h.ppq + (atAbs - absStart) / spp, stepPpq = RATE_TICKS[pat.P.rate] / 480.0;
@@ -370,6 +379,7 @@ void Scheduler::flushUntil(double endAbs, std::vector<MidiOut>& out) {
     for (; i < pend.size() && pend[i].at < endAbs; ++i) {
         const auto& p = pend[i];
         int s = std::max(0, (int)std::floor(p.at - (double)absStart));
+        if (p.cc) { out.push_back({s, p.note, p.vel, true}); continue; }
         if (p.vel > 0) sounding[p.note]++;
         else {
             if (sounding[p.note] > 0) sounding[p.note]--;

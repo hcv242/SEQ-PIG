@@ -1,4 +1,5 @@
 #include "PluginProcessor.h"
+#include <map>
 #include "PluginEditor.h"
 
 using namespace seqpig;
@@ -8,6 +9,22 @@ static juce::StringArray toArray (const std::vector<const char*>& v)
     juce::StringArray a;
     for (auto* s : v) a.add (s);
     return a;
+}
+
+juce::StringArray SeqPigProcessor::ccNumberNames()
+{
+    // "Off", then "0".."127" with the usual names for the common controllers
+    static const std::map<int, const char*> named { { 1, "Mod Wheel" }, { 2, "Breath" }, { 4, "Foot" }, { 5, "Glide Time" },
+        { 7, "Volume" }, { 8, "Balance" }, { 10, "Pan" }, { 11, "Expression" }, { 64, "Sustain" }, { 65, "Portamento" },
+        { 71, "Resonance" }, { 72, "Release" }, { 73, "Attack" }, { 74, "Cutoff" }, { 75, "Decay" }, { 76, "Vibrato Rate" },
+        { 77, "Vibrato Depth" }, { 91, "Reverb" }, { 93, "Chorus" }, { 94, "Detune" }, { 95, "Phaser" } };
+    juce::StringArray names { "Off" };
+    for (int n = 0; n < 128; ++n)
+    {
+        auto it = named.find (n);
+        names.add (juce::String (n) + (it != named.end() ? juce::String (" ") + it->second : juce::String()));
+    }
+    return names;
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout SeqPigProcessor::createLayout()
@@ -32,6 +49,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout SeqPigProcessor::createLayou
     p.push_back (std::make_unique<AudioParameterBool> (ParameterID { "snap", 1 }, "Snap to Scale", true));
     p.push_back (std::make_unique<AudioParameterChoice> (ParameterID { "scale", 1 }, "Scale", scaleNames, 0));
     p.push_back (std::make_unique<AudioParameterChoice> (ParameterID { "autoregen", 1 }, "Auto Regen", toArray (REGEN_NAMES), 0));
+    p.push_back (std::make_unique<AudioParameterChoice> (ParameterID { "ccnum", 1 }, "CC Number", ccNumberNames(), 0));
     return { p.begin(), p.end() };
 }
 
@@ -68,6 +86,7 @@ void SeqPigProcessor::readParams()
     P.transpose  = (int) get ("transpose");
     P.snap       = get ("snap") > 0.5f;
     P.scale      = (int) get ("scale");
+    P.ccnum      = (int) get ("ccnum") - 1;     // choice 0 = Off
     P.autoregen  = (int) get ("autoregen");
 }
 
@@ -116,7 +135,8 @@ void SeqPigProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     for (const auto& e : midiOut)
     {
         const int s = juce::jlimit (0, juce::jmax (0, numSamples - 1), e.sample);
-        if (e.vel > 0) midi.addEvent (juce::MidiMessage::noteOn (outChannel, e.note, (juce::uint8) e.vel), s);
+        if (e.cc)           midi.addEvent (juce::MidiMessage::controllerEvent (outChannel, e.note, e.vel), s);
+        else if (e.vel > 0) midi.addEvent (juce::MidiMessage::noteOn (outChannel, e.note, (juce::uint8) e.vel), s);
         else           midi.addEvent (juce::MidiMessage::noteOff (outChannel, e.note), s);
     }
 }

@@ -57,6 +57,9 @@ public:
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
+public:
+    static juce::StringArray ccNumberNames();
+private:
     juce::CriticalSection nameLock;
     juce::String presetName;
     void readParams();

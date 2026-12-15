@@ -24,7 +24,7 @@ struct Run {
             while (ki < keys.size() && keys[ki].first < abs + n) { in.push_back({(int)(keys[ki].first - abs), keys[ki].second.first, keys[ki].second.second}); ++ki; }
             std::vector<MidiOut> o; HostInfo h = hostAt(abs);
             sch.process(n, h, in, o);
-            for (auto& m : o) out.push_back({(int)(abs + m.sample), m.note, m.vel});
+            for (auto& m : o) out.push_back({(int)(abs + m.sample), m.note, m.vel, m.cc});
             abs += n;
         }
     }
@@ -103,12 +103,26 @@ int main() {
     { // 7. state round trip
         Pattern a; a.rng.seed(5); a.regen(); a.amt[2] = 77; a.llen[5] = 12; a.lock[3] = 1; a.P.autoregen = 4;
         auto s = a.getState(); Pattern b; bool ok = b.setState(s);
-        CHECK(ok && b.getState() == s, "state: save/load gives the identical pattern (229 values, same layout as the M4L device)");
+        CHECK(ok && b.getState() == s, "state: save/load gives the identical pattern (v4 format, 7 tracks)");
     }
     { // 8. undo / redo
         Pattern p; p.rng.seed(9); auto A = p.getState(); p.regen(); auto B = p.getState(); p.regen();
         p.undo(); bool b1 = p.getState() == B; p.undo(); bool a1 = p.getState() == A; p.redo(); bool b2 = p.getState() == B;
         CHECK(b1 && a1 && b2, "undo/redo steps through Regen history");
+    }
+    { // 6. CC track
+        Run r; plain(r.pat); r.pat.P.ccnum = 74;
+        for (int i = 0; i < NSTEPS; ++i) r.pat.base[L_CC][i] = (i < 4) ? 10 : (i < 8 ? 10 + i : 100);   // 10 10 10 10 14 15 16 17 100...
+        r.pat.base[L_ON].fill(0); r.pat.gen = r.pat.base;                                            // no notes at all
+        r.go((long long)(STEP * 16), {{0, {60, 100}}}, stopped);
+        std::vector<int> vals; bool onlyCC = true, num = true;
+        for (auto& m : r.out) { if (!m.cc) onlyCC = false; else { vals.push_back(m.vel); if (m.note != 74) num = false; } }
+        std::string got; for (int v : vals) got += std::to_string(v) + " ";
+        CHECK(onlyCC && num, "CC: CC 74 is sent even when every note is off");
+        CHECK(got == "10 14 15 16 17 100 ", ("CC: sent only when the value changes: " + got).c_str());
+        Run off; plain(off.pat); off.pat.P.ccnum = -1; off.go((long long)(STEP * 8), {{0, {60, 100}}}, stopped);
+        bool anyCC = false; for (auto& m : off.out) if (m.cc) anyCC = true;
+        CHECK(!anyCC, "CC: nothing is sent while the CC number is Off");
     }
     std::printf("\n%s (%d failure%s)\n", fails ? "SOME TESTS FAILED" : "ALL TESTS PASSED", fails, fails == 1 ? "" : "s");
     return fails ? 1 : 0;

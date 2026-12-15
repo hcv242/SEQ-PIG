@@ -25,7 +25,7 @@ private:
     SeqPigProcessor& proc;
     // Display order of the tracks (the engine/state order stays On, Pitch, Oct, Vel, Prob, Gate).
     static constexpr std::array<int, seqpig::NL> ROW_LANE { seqpig::L_ON, seqpig::L_PITCH, seqpig::L_GATE,
-                                                            seqpig::L_OCT, seqpig::L_VEL, seqpig::L_PROB };
+                                                            seqpig::L_OCT, seqpig::L_VEL, seqpig::L_PROB, seqpig::L_CC };
     static int laneAtRow (int row) { return ROW_LANE[(size_t) row]; }
     static int rowOf (int lane) { for (int r = 0; r < seqpig::NL; ++r) if (ROW_LANE[(size_t) r] == lane) return r; return lane; }
     // top of the label-column boxes in a row: 22 high, sitting a little below centre to leave room for a caption
@@ -34,7 +34,10 @@ private:
     float cellW() const { return ((float) getWidth() - LW) / (float) seqpig::NSTEPS; }
     int valueAt (int lane, float y) const;
 
-    enum class Drag { None, Paint, Amount, Div, LaneLen, Scale };
+    enum class Drag { None, Paint, Amount, Div, LaneLen, Scale, CCNum };
+    int ccIndex() const;                 // 0 = Off, 1.. = CC 0..127
+    void setCCIndex (int index);
+    void showCCMenu();
     void showLaneMenu (int lane, bool divider);
     Drag drag = Drag::None;
     int dragLane = 0, paintVal = 0, startVal = 0;

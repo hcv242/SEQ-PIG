@@ -81,8 +81,12 @@ Preset files (`.seqpig`) are kept in `~/Library/Application Support/SEQ PIG/Pres
 
 14 acid patterns (Acid 1–9, Acid Sour 1–5) are installed into the presets folder the first time the plugin opens, tagged `factory`, `acid` / `acid sour` and `slide`. They use **Poly** play mode. Where the original pattern has a slide, the note before the slide step has a 115% gate, so it overlaps the next note: put your synth in mono/legato mode with glide (portamento) to hear the slides. A long gate into the same pitch ties the notes, like a 303.
 
-Deleted factory presets don't come back. To reinstall them, delete the hidden `.factory-presets-v1` file in the presets folder.
+Deleted factory presets don't come back. To reinstall them, delete the hidden `.factory-presets-v2` file in the presets folder.
 
 ## Locking steps
 
 The top row (marked **LOCK**) holds the step numbers. Click a number to lock that step: it shows a padlock, and Regen / Auto Regen won't change it. Click again to unlock.
+
+## CC track
+
+The bottom track sends a MIDI CC. Pick the controller in the **CC NUM** box under its name (click for a list, drag up/down or scroll). **Off** sends nothing. Each step's bar is the CC value (0–127). It is sent on every step of the CC track (it has its own DIV and LENGTH), whether a note plays or not, and only when the value changes. To control something in Live, MIDI-map it or use the synth's own CC learn.
