@@ -16,7 +16,8 @@ public:
     void mouseUp (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
     static constexpr float LW = 170.0f, HH = 14.0f;
-    static constexpr float AX = 58.0f, AW = 60.0f;    // randomness-amount box: x, width
+    static constexpr float RX = 34.0f, RW = 13.0f;    // rotate-left / rotate-right buttons: x of the first, width of each
+    static constexpr float AX = 63.0f, AW = 55.0f;    // randomness-amount box: x, width
     static constexpr float DX = 121.0f, DW = 22.0f;   // clock-divider box (x1, /2 ...)
     static constexpr float NX = 146.0f, NW = 21.0f;   // lane-length box   // label column width, lock-row height
 

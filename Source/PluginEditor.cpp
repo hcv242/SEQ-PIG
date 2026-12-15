@@ -38,7 +38,7 @@ juce::String GridComponent::getTooltip()
     if (p.y >= HH && p.x < LW)
     {
         const float x = (float) p.x;
-        if (x >= 38 && x < AX) return "Rotate this lane one step left / right.";
+        if (x >= RX && x < AX) return "Rotate this lane one step left / right (the pattern shifts, nothing is lost).";
         if (x >= AX && x < AX + AW + 1)
             return "Randomness amount for Regen. Drag up/down or left/right (or scroll) to set it. Click to re-roll only this lane.";
         if (x >= AX + AW + 1 && x < DX + DW + 1.5f)
@@ -102,10 +102,18 @@ void GridComponent::paint (juce::Graphics& g)
         // label area: name, rotate arrows, dice amount, divider, lane length
         g.setFont (juce::FontOptions (10.0f, juce::Font::bold));
         g.setColour (laneColour (l));
-        g.drawText (ln.name, juce::Rectangle<float> (6, y, 34, rh), juce::Justification::centredLeft);
-        g.setColour (juce::Colour (0xff9999a6));
-        g.drawText (juce::CharPointer_UTF8 ("\xe2\x97\x82"), juce::Rectangle<float> (38, y, 10, rh), juce::Justification::centred);
-        g.drawText (juce::CharPointer_UTF8 ("\xe2\x96\xb8"), juce::Rectangle<float> (48, y, 10, rh), juce::Justification::centred);
+        g.drawText (ln.name, juce::Rectangle<float> (6, y, RX - 7, rh), juce::Justification::centredLeft);
+        // rotate buttons
+        for (int k = 0; k < 2; ++k)
+        {
+            const float bx = RX + (float) k * (RW + 1);
+            g.setColour (juce::Colour (0xff33333d)); g.fillRoundedRectangle (bx, mid - 11, RW, 22, 2.5f);
+            juce::Path tri;
+            const float cx = bx + RW / 2, s = 3.5f;
+            if (k == 0) tri.addTriangle (cx + s * 0.7f, mid - s, cx + s * 0.7f, mid + s, cx - s * 0.8f, mid);
+            else        tri.addTriangle (cx - s * 0.7f, mid - s, cx - s * 0.7f, mid + s, cx + s * 0.8f, mid);
+            g.setColour (juce::Colour (0xffb3b3bf)); g.fillPath (tri);
+        }
         // randomness amount: box with a dice icon and the amount (bar fill = amount)
         const float bx = AX, bw = AW, bh = 22.0f, by = mid - bh / 2;
         g.setColour (juce::Colour (0xff33333d)); g.fillRoundedRectangle (bx, by, bw, bh, 2.5f);
@@ -193,9 +201,9 @@ void GridComponent::mouseDown (const juce::MouseEvent& e)
     dragLane = l;
     if (x < LW)
     {
-        if (x < 38) { if (e.mods.isAltDown()) p.resetLane (l); }
-        else if (x < 48) p.rotateLane (l, -1);
-        else if (x < 58) p.rotateLane (l, 1);
+        if (x < RX) { if (e.mods.isAltDown()) p.resetLane (l); }
+        else if (x < RX + RW + 0.5f) p.rotateLane (l, -1);
+        else if (x < AX) p.rotateLane (l, 1);
         else if (x < AX + AW + 1) { drag = Drag::Amount; startY = y; startX = x; startVal = p.amt[(size_t) l]; }
         else if (x < DX + DW + 1.5f) { drag = Drag::Div; startY = y; startVal = p.div[(size_t) l]; }
         else { drag = Drag::LaneLen; startY = y; startVal = p.llen[(size_t) l]; }
