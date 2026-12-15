@@ -97,29 +97,40 @@ void GridComponent::paint (juce::Graphics& g)
     {
         const auto& ln = LANES[(size_t) l];
         const float y = HH + (float) l * rh, mid = y + rh / 2;
+        const float bt = boxTop (y, rh), bc = bt + 11;   // label-column boxes: top, centre
         const int n = snap.laneLen (l);
         g.setColour (juce::Colour (0xff33333b)); g.fillRect (0.0f, y, W, 1.0f);
         // label area: name, rotate arrows, dice amount, divider, lane length
         g.setFont (juce::FontOptions (10.0f, juce::Font::bold));
         g.setColour (laneColour (l));
-        g.drawText (ln.name, juce::Rectangle<float> (6, y, RX - 7, rh), juce::Justification::centredLeft);
+        g.drawText (ln.name, juce::Rectangle<float> (6, bt, RX - 7, 22), juce::Justification::centredLeft);
+        // captions above the boxes
+        {
+            g.setFont (juce::FontOptions (7.0f, juce::Font::bold));
+            g.setColour (juce::Colour (0xff7d7d8a));
+            auto caption = [&] (const char* t, float x0, float w)
+            { g.drawText (t, juce::Rectangle<float> (x0 - 6, bt - 10, w + 12, 9), juce::Justification::centredBottom); };
+            caption ("ROTATE", RX, 2 * RW + 1);
+            caption ("DIV", DX, DW);
+            caption ("LENGTH", NX, NW);
+        }
         // rotate buttons
         for (int k = 0; k < 2; ++k)
         {
             const float bx = RX + (float) k * (RW + 1);
-            g.setColour (juce::Colour (0xff33333d)); g.fillRoundedRectangle (bx, mid - 11, RW, 22, 2.5f);
+            g.setColour (juce::Colour (0xff33333d)); g.fillRoundedRectangle (bx, bt, RW, 22, 2.5f);
             juce::Path tri;
             const float cx = bx + RW / 2, s = 3.5f;
-            if (k == 0) tri.addTriangle (cx + s * 0.7f, mid - s, cx + s * 0.7f, mid + s, cx - s * 0.8f, mid);
-            else        tri.addTriangle (cx - s * 0.7f, mid - s, cx - s * 0.7f, mid + s, cx + s * 0.8f, mid);
+            if (k == 0) tri.addTriangle (cx + s * 0.7f, bc - s, cx + s * 0.7f, bc + s, cx - s * 0.8f, bc);
+            else        tri.addTriangle (cx - s * 0.7f, bc - s, cx - s * 0.7f, bc + s, cx + s * 0.8f, bc);
             g.setColour (juce::Colour (0xffb3b3bf)); g.fillPath (tri);
         }
         // randomness amount: box with a dice icon and the amount (bar fill = amount)
-        const float bx = AX, bw = AW, bh = 22.0f, by = mid - bh / 2;
+        const float bx = AX, bw = AW, bh = 22.0f, by = bt;
         g.setColour (juce::Colour (0xff33333d)); g.fillRoundedRectangle (bx, by, bw, bh, 2.5f);
         g.setColour (juce::Colour::fromFloatRGBA (ln.r * 0.6f, ln.g * 0.6f, ln.b * 0.6f, 1.0f));
         g.fillRoundedRectangle (bx, by, juce::jmax (0.0f, bw * (float) snap.amt[(size_t) l] / 100.0f), bh, 2.5f);
-        drawDice (g, { bx + 3.0f, mid - 5.5f, 11.0f, 11.0f }, juce::Colours::white.withAlpha (0.9f));
+        drawDice (g, { bx + 3.0f, bc - 5.5f, 11.0f, 11.0f }, juce::Colours::white.withAlpha (0.9f));
         g.setFont (juce::FontOptions (9.5f, juce::Font::bold));
         g.setColour (juce::Colours::white.withAlpha (0.95f));
         g.drawText (juce::String (snap.amt[(size_t) l]), juce::Rectangle<float> (bx + 15, by, bw - 17, bh), juce::Justification::centredRight);
@@ -127,10 +138,10 @@ void GridComponent::paint (juce::Graphics& g)
         // clock divider and lane length: small boxes (click = menu, drag up/down or scroll = change)
         auto smallBox = [&] (float bx, float bw, const juce::String& t, juce::Colour c)
         {
-            g.setColour (juce::Colour (0xff33333d)); g.fillRoundedRectangle (bx, mid - 11, bw, 22, 2.5f);
+            g.setColour (juce::Colour (0xff33333d)); g.fillRoundedRectangle (bx, bt, bw, 22, 2.5f);
             g.setFont (juce::FontOptions (9.5f, juce::Font::bold));
             g.setColour (c);
-            g.drawText (t, juce::Rectangle<float> (bx, mid - 11, bw, 22), juce::Justification::centred);
+            g.drawText (t, juce::Rectangle<float> (bx, bt, bw, 22), juce::Justification::centred);
         };
         smallBox (DX, DW, snap.div[(size_t) l] > 1 ? "/" + juce::String (snap.div[(size_t) l]) : juce::String ("x1"), juce::Colour (0xffb3b3bf));
         smallBox (NX, NW, juce::String (snap.llen[(size_t) l]), juce::Colour (0xfff2d966));
@@ -290,7 +301,7 @@ void GridComponent::showLaneMenu (int l, bool divider)
                               : juce::String (v) + (v == 1 ? " step" : " steps"),
                    true, v == cur);
     const float bx = divider ? DX : NX, bw = divider ? DW : NW;
-    const auto r = juce::Rectangle<float> (bx, HH + (float) l * rowH() + rowH() / 2 - 11, bw, 22).toNearestInt();
+    const auto r = juce::Rectangle<float> (bx, boxTop (HH + (float) l * rowH(), rowH()), bw, 22).toNearestInt();
     juce::Component::SafePointer<GridComponent> safe (this);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (localAreaToGlobal (r)),
                      [safe, l, divider] (int v)

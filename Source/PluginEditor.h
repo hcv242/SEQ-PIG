@@ -23,6 +23,8 @@ public:
 
 private:
     SeqPigProcessor& proc;
+    // top of the label-column boxes in a row: 22 high, sitting a little below centre to leave room for a caption
+    static float boxTop (float rowY, float rh) { return rowY + rh / 2 - 7; }
     float rowH() const { return ((float) getHeight() - HH) / (float) seqpig::NL; }
     float cellW() const { return ((float) getWidth() - LW) / (float) seqpig::NSTEPS; }
     int valueAt (int lane, float y) const;
