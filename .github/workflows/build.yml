@@ -44,26 +44,3 @@ jobs:
           name: seqpigold_macOS
           path: dist/seqpigold_macOS.zip
 
-  windows:
-    name: Windows VST3
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v5
-      - name: Configure
-        run: cmake -B build -A x64
-      - name: Engine tests
-        run: |
-          cmake --build build --config Release --target engine_tests
-          ./build/Release/engine_tests.exe
-      - name: Build VST3
-        run: cmake --build build --config Release --target SEQ_PIG_VST3
-      - name: Package
-        shell: pwsh
-        run: |
-          $vst = Get-ChildItem -Path build -Recurse -Directory -Filter "seqpigold.vst3" | Where-Object { $_.FullName -like "*VST3*" } | Select-Object -First 1
-          New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Compress-Archive -Path $vst.FullName -DestinationPath dist/seqpigold_Windows.zip
-      - uses: actions/upload-artifact@v4
-        with:
-          name: seqpigold_Windows
-          path: dist/seqpigold_Windows.zip
