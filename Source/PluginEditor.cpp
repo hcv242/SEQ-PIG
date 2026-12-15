@@ -94,21 +94,20 @@ void GridComponent::paint (juce::Graphics& g)
         g.setColour (juce::Colour (0xff9999a6));
         g.drawText (juce::CharPointer_UTF8 ("\xe2\x97\x82"), juce::Rectangle<float> (38, y, 10, rh), juce::Justification::centred);
         g.drawText (juce::CharPointer_UTF8 ("\xe2\x96\xb8"), juce::Rectangle<float> (48, y, 10, rh), juce::Justification::centred);
-        // randomness amount: a dice icon above a box with the amount (bar fill = amount)
-        const float bh = 15.0f, by = mid + 1;
-        g.setColour (juce::Colour (0xff33333d)); g.fillRoundedRectangle (61.0f, by, 30.0f, bh, 2.0f);
+        // randomness amount: box with a dice icon and the amount (bar fill = amount)
+        const float bx = 58.0f, bw = 32.0f, bh = 22.0f, by = mid - bh / 2;
+        g.setColour (juce::Colour (0xff33333d)); g.fillRoundedRectangle (bx, by, bw, bh, 2.5f);
         g.setColour (juce::Colour::fromFloatRGBA (ln.r * 0.6f, ln.g * 0.6f, ln.b * 0.6f, 1.0f));
-        g.fillRoundedRectangle (61.0f, by, juce::jmax (0.0f, 30.0f * (float) snap.amt[(size_t) l] / 100.0f), bh, 2.0f);
+        g.fillRoundedRectangle (bx, by, juce::jmax (0.0f, bw * (float) snap.amt[(size_t) l] / 100.0f), bh, 2.5f);
+        drawDice (g, { bx + 3.0f, mid - 5.5f, 11.0f, 11.0f }, juce::Colours::white.withAlpha (0.9f));
         g.setFont (juce::FontOptions (9.5f, juce::Font::bold));
         g.setColour (juce::Colours::white.withAlpha (0.95f));
-        g.drawText (juce::String (snap.amt[(size_t) l]), juce::Rectangle<float> (61, by, 30, bh), juce::Justification::centred);
-        drawDice (g, { 76.0f - 6.5f, by - 16.0f, 13.0f, 13.0f },
-                  snap.amt[(size_t) l] > 0 ? laneColour (l).brighter (0.3f) : juce::Colour (0xff9999a6));
+        g.drawText (juce::String (snap.amt[(size_t) l]), juce::Rectangle<float> (bx + 15, by, bw - 17, bh), juce::Justification::centredRight);
         g.setFont (juce::FontOptions (9.0f, juce::Font::bold));
         g.setColour (juce::Colour (0xffb3b3bf));
-        g.drawText (snap.div[(size_t) l] > 1 ? "/" + juce::String (snap.div[(size_t) l]) : juce::String ("x1"), juce::Rectangle<float> (92, y, 14, rh), juce::Justification::centredLeft);
+        g.drawText (snap.div[(size_t) l] > 1 ? "/" + juce::String (snap.div[(size_t) l]) : juce::String ("x1"), juce::Rectangle<float> (93.5f, y, 13, rh), juce::Justification::centredLeft);
         g.setColour (juce::Colour (0xfff2d966));
-        g.drawText (juce::String (snap.llen[(size_t) l]), juce::Rectangle<float> (105, y, 13, rh), juce::Justification::centredLeft);
+        g.drawText (juce::String (snap.llen[(size_t) l]), juce::Rectangle<float> (106, y, 12, rh), juce::Justification::centredLeft);
 
         for (int i = 0; i < NSTEPS; ++i)
         {
@@ -178,8 +177,8 @@ void GridComponent::mouseDown (const juce::MouseEvent& e)
     {
         if (x < 38) { if (e.mods.isAltDown()) p.resetLane (l); }
         else if (x < 48) p.rotateLane (l, -1);
-        else if (x < 60) p.rotateLane (l, 1);
-        else if (x < 92) { drag = Drag::Amount; startY = y; startVal = p.amt[(size_t) l]; }
+        else if (x < 58) p.rotateLane (l, 1);
+        else if (x < 91) { drag = Drag::Amount; startY = y; startVal = p.amt[(size_t) l]; }
         else if (x < 104) { auto& d = p.div[(size_t) l]; d = e.mods.isShiftDown() ? (d <= 1 ? 16 : d - 1) : (d >= 16 ? 1 : d + 1); }
         else { drag = Drag::LaneLen; startY = y; startVal = p.llen[(size_t) l]; }
         repaint(); return;
