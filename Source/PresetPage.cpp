@@ -3,7 +3,7 @@
 
 namespace
 {
-    const juce::Colour bg (0xff303030), listBg (0xff262626), rowSel (0xff4a4a58), text (0xffe0e0e0),
+    const juce::Colour bg (0xff1c1d21), listBg (0xff26272c), rowSel (0xff4a4a58), text (0xffe0e0e0),
                        dim (0xff9a9a9a), star (0xffffc83c), starOff (0xff5a5a5a);
 
     void drawStar (juce::Graphics& g, juce::Rectangle<float> r, bool on)
@@ -165,7 +165,7 @@ PresetPage::PresetPage (SeqPigProcessor& p, PresetManager& pm) : proc (p), prese
 void PresetPage::paint (juce::Graphics& g)
 {
     g.fillAll (bg);
-    g.setColour (juce::Colour (0xff1c1c1c));          // divider from the sequencer above
+    g.setColour (juce::Colour (0xff3a3b42));          // divider from the sequencer above
     g.fillRect (0, 0, getWidth(), 2);
 }
 
