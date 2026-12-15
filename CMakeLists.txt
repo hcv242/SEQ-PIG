@@ -39,8 +39,8 @@ target_compile_definitions(SEQ_PIG PUBLIC
     JUCE_VST3_CAN_REPLACE_VST2=0)
 
 target_link_libraries(SEQ_PIG
-    PRIVATE juce::juce_audio_utils
-    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)
+    PRIVATE juce::juce_audio_processors
+    PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags)
 
 # Engine unit tests (no JUCE needed): cmake --build build --target engine_tests && ./build/engine_tests
 add_executable(engine_tests EXCLUDE_FROM_ALL tests/engine_test.cpp Source/SeqEngine.cpp)

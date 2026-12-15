@@ -4,7 +4,7 @@
 #include "PluginProcessor.h"
 
 // The 6-lane step grid (same layout and mouse gestures as the Max for Live device).
-class GridComponent : public juce::Component
+class GridComponent : public juce::Component, public juce::SettableTooltipClient
 {
 public:
     explicit GridComponent (SeqPigProcessor& p) : proc (p) {}
