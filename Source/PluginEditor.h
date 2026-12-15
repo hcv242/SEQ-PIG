@@ -39,6 +39,9 @@ public:
 private:
     void timerCallback() override;
     SeqPigProcessor& proc;
+    static constexpr int baseW = 768, baseH = 169;
+    static constexpr float uiScale = 1.5f;
+    juce::Component content;   // holds every control; scaled by uiScale
     GridComponent grid;
     juce::TooltipWindow tooltips { this, 600 };
 

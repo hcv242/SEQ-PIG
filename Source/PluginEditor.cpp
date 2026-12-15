@@ -192,7 +192,7 @@ void SeqPigEditor::setupLabel (juce::Label& l, const juce::String& text)
     l.setFont (juce::FontOptions (11.0f));
     l.setColour (juce::Label::textColourId, juce::Colour (0xffb3b3b3));
     l.setJustificationType (juce::Justification::centredLeft);
-    addAndMakeVisible (l);
+    content.addAndMakeVisible (l);
 }
 
 void SeqPigEditor::setupCombo (juce::ComboBox& c, const char* id, const juce::String& tip)
@@ -200,7 +200,7 @@ void SeqPigEditor::setupCombo (juce::ComboBox& c, const char* id, const juce::St
     if (auto* choice = dynamic_cast<juce::AudioParameterChoice*> (proc.apvts.getParameter (id)))
         c.addItemList (choice->choices, 1);
     c.setTooltip (tip);
-    addAndMakeVisible (c);
+    content.addAndMakeVisible (c);
     comboAtt.push_back (std::make_unique<APVTS::ComboBoxAttachment> (proc.apvts, id, c));
 }
 
@@ -210,13 +210,13 @@ void SeqPigEditor::setupNumber (juce::Slider& s, const char* id, const juce::Str
     s.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 44, 15);
     s.setColour (juce::Slider::trackColourId, juce::Colour (0xff3a3a40));
     s.setTooltip (tip);
-    addAndMakeVisible (s);
+    content.addAndMakeVisible (s);
     sliderAtt.push_back (std::make_unique<APVTS::SliderAttachment> (proc.apvts, id, s));
 }
 
 SeqPigEditor::SeqPigEditor (SeqPigProcessor& p) : AudioProcessorEditor (&p), proc (p), grid (p)
 {
-    addAndMakeVisible (grid);
+    content.addAndMakeVisible (grid);
     grid.setTooltip ("Lanes: On, Pitch, Oct, Vel, Prob, Gate. Click or drag in a lane to set step values; shift-drag scales the lane. "
                      "Lane label: arrows rotate the lane, click the dice to regen that lane, drag the dice to set its randomness, "
                      "click x1 or /n for the lane divider (shift-click goes back), drag the yellow number for the lane length, "
@@ -235,7 +235,7 @@ SeqPigEditor::SeqPigEditor (SeqPigProcessor& p) : AudioProcessorEditor (&p), pro
     setupNumber (reset, "reset", "Restarts every lane together after this many steps. 0 = off.");
     setupNumber (transpose, "transpose", "Shifts the Pitch lane in semitones (Seq mode), before Snap.");
     snap.setTooltip ("On: pitches move to the nearest note of the scale. Off: the Pitch lane plays exactly as drawn.");
-    addAndMakeVisible (snap);
+    content.addAndMakeVisible (snap);
     snapAtt = std::make_unique<APVTS::ButtonAttachment> (proc.apvts, "snap", snap);
 
     setupLabel (lPlay, "Play"); setupLabel (lRate, "Rate"); setupLabel (lDir, "Dir"); setupLabel (lLen, "Len");
@@ -250,9 +250,13 @@ SeqPigEditor::SeqPigEditor (SeqPigProcessor& p) : AudioProcessorEditor (&p), pro
     undoB.onClick  = [this] { proc.undo();  grid.repaint(); };
     redoB.onClick  = [this] { proc.redo();  grid.repaint(); };
     clearB.onClick = [this] { proc.clearPattern(); grid.repaint(); };
-    for (auto* b : { &regenB, &undoB, &redoB, &clearB }) addAndMakeVisible (b);
+    for (auto* b : { &regenB, &undoB, &redoB, &clearB }) content.addAndMakeVisible (b);
 
-    setSize (768, 169);
+    // Everything is laid out at the original 768x169 size, then drawn 1.5x larger.
+    addAndMakeVisible (content);
+    content.setBounds (0, 0, baseW, baseH);
+    content.setTransform (juce::AffineTransform::scale (uiScale));
+    setSize (juce::roundToInt (baseW * uiScale), juce::roundToInt (baseH * uiScale));
     startTimerHz (30);
 }
 
