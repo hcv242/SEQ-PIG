@@ -111,6 +111,7 @@ void GridComponent::paint (juce::Graphics& g)
             auto caption = [&] (const char* t, float x0, float w)
             { g.drawText (t, juce::Rectangle<float> (x0 - 6, bt - 10, w + 12, 9), juce::Justification::centredBottom); };
             caption ("ROTATE", RX, 2 * RW + 1);
+            caption ("CHANCE", AX, AW);
             caption ("DIV", DX, DW);
             caption ("LENGTH", NX, NW);
         }
