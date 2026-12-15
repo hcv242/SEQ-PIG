@@ -93,3 +93,7 @@ The top row (marked **LOCK**) holds the step numbers. Click a number to lock tha
 ## CC track
 
 The bottom track sends a MIDI CC. The track name shows the controller, e.g. **CC 74**: click it for a list, or drag up/down or scroll on it. **CC off** sends nothing. Each step's bar is the CC value (0–127). It is sent on every step of the CC track (it has its own DIV and LENGTH), whether a note plays or not, and only when the value changes. To control something in Live, MIDI-map it or use the synth's own CC learn.
+
+## Hints
+
+Rest the mouse on any control for a hint about what it does and how to change it. Every rotate arrow, step cell, step number, box and label has its own hint. Untick **Hints** (bottom right) to turn them off; the setting is remembered for every SEQ PIG (stored in `SEQ PIG/settings.xml` next to the presets folder).

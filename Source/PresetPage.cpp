@@ -27,17 +27,17 @@ PresetPage::PresetPage (SeqPigProcessor& p, PresetManager& pm) : proc (p), prese
         e.setTooltip (tip);
         addAndMakeVisible (e);
     };
-    setupEditor (search, "Search presets", "Type to show only presets whose name or tags contain this text.");
+    setupEditor (search, "Search presets", "Search: type part of a name or tag to show only matching presets. Clear the box to see all again.");
     search.onTextChange = [this] { applyFilter(); };
-    setupEditor (nameEd, "Preset name", "Name for Save. Saving with an existing name asks before replacing it. Press Return to save.");
-    setupEditor (tagsEd, "Tags: bass, dark", "Tags separated by commas. Used by Save, and by Tag for the selected preset.");
+    setupEditor (nameEd, "Preset name", "Preset name used by Save (press Return to save). Selecting a preset in the list fills it in. Saving with a name that exists asks before replacing that preset.");
+    setupEditor (tagsEd, "Tags: bass, dark", "Tags for this preset, separated by commas (e.g. bass, dark). Saved by Save; Tag applies them to the selected preset without changing its pattern.");
     nameEd.onReturnKey = [this] { doSave(); };
 
-    favOnly.setTooltip ("Show only your favourite presets.");
+    favOnly.setTooltip ("Favs: show only presets with a yellow star. Click a preset's star in the list to make it a favourite.");
     favOnly.onClick = [this] { applyFilter(); };
     addAndMakeVisible (favOnly);
 
-    tagFilter.setTooltip ("Show only presets with this tag.");
+    tagFilter.setTooltip ("Tag filter: show only presets with this tag. All tags = no filter.");
     tagFilter.onChange = [this] { applyFilter(); };
     addAndMakeVisible (tagFilter);
 
@@ -50,10 +50,10 @@ PresetPage::PresetPage (SeqPigProcessor& p, PresetManager& pm) : proc (p), prese
     emptyMsg.setInterceptsMouseClicks (false, false);
     addAndMakeVisible (emptyMsg);
 
-    saveB.setTooltip ("Save the current pattern and settings with the name and tags typed here.");
-    setTagsB.setTooltip ("Give the selected preset the tags typed on the left, without changing its pattern.");
-    prevB.setTooltip ("Load the previous preset in the list.");
-    nextB.setTooltip ("Load the next preset in the list.");
+    saveB.setTooltip ("Save the current pattern and every setting as a preset, with the name and tags typed on the left. If the name exists, click again (Replace?) to overwrite it.");
+    setTagsB.setTooltip ("Tag: give the selected preset the tags typed on the left, without changing its pattern or settings.");
+    prevB.setTooltip ("Load the previous preset in the list (wraps around to the last one).");
+    nextB.setTooltip ("Load the next preset in the list (wraps around to the first one).");
     saveB.onClick = [this] { doSave(); };
     setTagsB.onClick = [this]
     {
@@ -168,7 +168,7 @@ juce::String PresetPage::getTooltipForRow (int row)
     if (row < 0 || row >= (int) shown.size()) return {};
     const auto& p = presets.all()[(size_t) shown[(size_t) row]];
     return p.name + (p.tags.isEmpty() ? juce::String() : "  [" + p.tags.joinIntoString (", ") + "]")
-         + "\nDouble-click to load. Star = favourite. Right-click for more.";
+         + "\nDouble-click to load it. Click the star to make it a favourite. Right-click for Load, Favourite and Delete (moves the file to the Trash).";
 }
 
 void PresetPage::listBoxItemClicked (int row, const juce::MouseEvent& e)
@@ -284,7 +284,7 @@ void PresetPage::disarm()
 {
     saveArmed = false;
     saveB.setButtonText ("Save");
-    saveB.setTooltip ("Save the current pattern and settings with the name and tags typed here.");
+    saveB.setTooltip ("Save the current pattern and every setting as a preset, with the name and tags typed on the left. If the name exists, click again (Replace?) to overwrite it.");
     setTagsB.setButtonText ("Tag");
     stopTimer();
 }

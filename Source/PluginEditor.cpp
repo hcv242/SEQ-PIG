@@ -29,28 +29,104 @@ static void drawDice (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour 
         g.fillEllipse (ctr.x + o.x - p / 2, ctr.y + o.y - p / 2, p, p);
 }
 
+// ------------------------------------------------------------------ hints (one per element under the mouse)
+static juce::String laneAbout (int l)
+{
+    switch (l)
+    {
+        case L_ON:    return "On: which steps play a note. A step that is off stays silent whatever the other tracks say.";
+        case L_PITCH: return "Pitch: the note of each step, 0-12 semitones above the key you hold (Seq mode). With Snap on it is moved to the nearest note of the Scale.";
+        case L_GATE:  return "Gate: how long each note lasts, in % of a step (5-400%). Over 100% the note overlaps the next one, which makes a mono/legato synth glide.";
+        case L_OCT:   return "Oct: moves each step's note up or down by whole octaves (-2 to +2).";
+        case L_VEL:   return "Vel: the velocity of each step's note (1-127). Vel% on the right mixes it with the velocity you play.";
+        case L_PROB:  return "Prob: the chance (0-100%) that each step plays. 100% = always, 50% = half of the time.";
+        case L_CC:    return "CC: the MIDI CC value of each step (0-127), sent on every step of this track when it changes, whether a note plays or not.";
+        default:      return {};
+    }
+}
+
+static juce::String chanceAbout (int l)
+{
+    switch (l)
+    {
+        case L_ON:    return "how many steps Regen switches on or off (about 70% of the changed steps end up on).";
+        case L_PITCH: return "how many steps Regen gives a new note, picked from the Scale (notes with a bigger weight come up more often).";
+        case L_OCT:   return "how many steps Regen moves to another octave (mostly 0, sometimes +1 or -1, rarely +2 or -2).";
+        default:      return "how far Regen moves each step towards a random value (0 = never changes, 100 = fully random).";
+    }
+}
+
+static juce::String stepValueText (int l, int v)
+{
+    static const char* names[] = { "C","C#","D","D#","E","F","F#","G","G#","A","A#","B","C (octave up)" };
+    switch (l)
+    {
+        case L_ON:    return v > 0 ? "on" : "off";
+        case L_PITCH: return juce::String (names[juce::jlimit (0, 12, v)]) + " (" + juce::String (v) + " semitones above the key)";
+        case L_GATE:  return juce::String (v) + "% of a step";
+        case L_OCT:   return (v > 0 ? "+" : "") + juce::String (v) + " octave" + (std::abs (v) == 1 ? "" : "s");
+        case L_VEL:   return "velocity " + juce::String (v);
+        case L_PROB:  return juce::String (v) + "% chance to play";
+        case L_CC:    return "CC value " + juce::String (v);
+        default:      return juce::String (v);
+    }
+}
+
 juce::String GridComponent::getTooltip()
 {
-    const auto p = getMouseXYRelative();
-    if (p.y < HH && p.x >= LW)
-        return "Lock row: click a step number to lock that step (padlock). Regen and Auto Regen never change "
-               "locked steps, so you can keep the parts you like and re-roll the rest. Click again to unlock.";
-    if (p.y >= HH && p.x < LW)
+    const auto pt = getMouseXYRelative();
+    const float x = (float) pt.x, y = (float) pt.y;
+    if (y < 0 || y >= (float) getHeight() || x < 0) return {};
+
+    if (y < HH)   // lock row
     {
-        const float x = (float) p.x;
-        if (x < RX && (int) ((p.y - HH) / rowH()) == rowOf (L_CC))
-            return "CC track: the controller number it sends (Off = sends nothing). Click for a list, drag up/down or scroll to change. "
-                   "The track's steps are the CC values (0-127), sent on every step when the value changes, whether a note plays or not.";
-        if (x >= RX && x < AX) return "Rotate this lane one step left / right (the pattern shifts, nothing is lost).";
-        if (x >= AX && x < AX + AW + 1)
-            return "Randomness amount for Regen. Drag up/down or left/right (or scroll) to set it. Click to re-roll only this lane.";
-        if (x >= AX + AW + 1 && x < DX + DW + 1.5f)
-            return "Clock divider: x1 = this lane moves every step, /2 = every 2nd step, ... Click for a menu, drag up/down or scroll to change.";
-        if (x >= DX + DW + 1.5f)
-            return "Lane length (steps before this lane loops). Click for a menu, drag up/down or scroll to change.";
-        return "Alt-click the lane name to reset this lane.";
+        if (x < LW) return "Lock row. Click a step number on the right to lock that step.";
+        const int i = juce::jlimit (0, NSTEPS - 1, (int) ((x - LW) / cellW()));
+        bool locked;
+        { const juce::SpinLock::ScopedLockType lk (proc.patternLock); locked = proc.pattern.lock[(size_t) i] != 0; }
+        return "Step " + juce::String (i + 1) + (locked ? " is LOCKED (padlock)." : " is unlocked.")
+             + "\nClick to " + (locked ? "unlock it." : "lock it.") + " Regen and Auto Regen never change a locked step "
+               "in any track, so you can keep the parts you like and re-roll the rest.";
     }
-    return SettableTooltipClient::getTooltip();
+
+    const int l = laneAtRow (juce::jlimit (0, NL - 1, (int) ((y - HH) / rowH())));
+    const juce::String lane (LANES[(size_t) l].name);
+    Pattern snap;
+    { const juce::SpinLock::ScopedLockType lk (proc.patternLock); snap = proc.pattern; }
+
+    if (x < RX)
+    {
+        if (l == L_CC)
+            return "CC number: the MIDI controller this track sends (CC off = sends nothing)."
+                   "\nClick for a list of common controllers and all 0-127. Drag up/down or scroll to step through them."
+                   "\nAlt-click resets the CC track's steps.";
+        return laneAbout (l) + "\nAlt-click the name to reset this track's steps to their defaults.";
+    }
+    if (x < RX + RW + 0.5f)
+        return "Rotate " + lane + " left: every step of this track moves one step earlier (step 1 goes to the end). Nothing is lost.";
+    if (x < AX)
+        return "Rotate " + lane + " right: every step of this track moves one step later (the last step goes to step 1). Nothing is lost.";
+    if (x < AX + AW + 1)
+        return lane + " chance: " + juce::String (snap.amt[(size_t) l]) + ". Sets " + chanceAbout (l)
+             + "\nDrag up/down (1 per pixel) or left/right, or scroll (5 at a time). Click without dragging to re-roll only this track.";
+    if (x < DX + DW + 1.5f)
+    {
+        const int d = snap.div[(size_t) l];
+        return lane + " clock divider: " + (d == 1 ? juce::String ("x1, this track moves every step.")
+                                                   : "/" + juce::String (d) + ", this track moves every " + juce::String (d) + " steps.")
+             + "\nSlows this track down against the others. Click for a menu, drag up/down or scroll to change.";
+    }
+    if (x < LW)
+        return lane + " length: " + juce::String (snap.llen[(size_t) l]) + " steps. This track loops after this many steps, so tracks with "
+               "different lengths drift against each other. Len on the right caps every track.\nClick for a menu, drag up/down or scroll to change.";
+
+    const int i = juce::jlimit (0, NSTEPS - 1, (int) ((x - LW) / cellW()));
+    juce::String t = lane + ", step " + juce::String (i + 1) + ": " + stepValueText (l, snap.eff (l, i)) + ".\n";
+    if (l == L_ON) t << "Click to switch it on/off. Drag across steps to paint the same state.";
+    else           t << "Click or drag up/down in the cell to set the value; drag across steps to draw. Shift-drag up/down scales the whole track.";
+    if (snap.lock[(size_t) i]) t << "\nThis step is locked: Regen won't change it.";
+    if (i >= snap.laneLen (l)) t << "\nThis step is past the track's length, so it doesn't play.";
+    return t;
 }
 
 void GridComponent::paint (juce::Graphics& g)
@@ -431,7 +507,7 @@ void SeqPigEditor::setupNumber (juce::Slider& s, const char* id, const juce::Str
     s.setSliderSnapsToMousePosition (false);            // relative drag, no jump to the click point
     s.setTextBoxStyle (juce::Slider::TextBoxLeft, false, 44, 15);
     s.setMouseCursor (juce::MouseCursor::UpDownResizeCursor);
-    s.setTooltip (tip + " Drag up/down or scroll to change; double-click to type.");
+    s.setTooltip (tip + "\nDrag up/down or scroll to change; double-click to type a value.");
     seqPage.addAndMakeVisible (s);
     sliderAtt.push_back (std::make_unique<APVTS::SliderAttachment> (proc.apvts, id, s));
     // about 8 px of mouse travel per step, at least 120 px for the whole range
@@ -443,35 +519,36 @@ SeqPigEditor::SeqPigEditor (SeqPigProcessor& p) : AudioProcessorEditor (&p), pro
 {
     setLookAndFeel (&look);
     seqPage.addAndMakeVisible (grid);
-    grid.setTooltip ("Lanes: On, Pitch, Oct, Vel, Prob, Gate. Click or drag in a lane to set step values; shift-drag scales the lane. "
-                     "Lane label: arrows rotate the lane, click the dice to regen that lane, drag the dice to set its randomness, "
-                     "click x1 or /n for the lane divider (shift-click goes back), drag the yellow number for the lane length, "
-                     "alt-click the name to reset the lane. Click a step number to lock that step from Regen.");
 
-    setupCombo (mode, "mode", "Seq plays the Pitch lane, transposed by the key you hold. Arp plays the held keys in the Arp pattern.");
-    setupCombo (arp, "arppat", "Order in which held keys are played in Arp mode.");
-    setupCombo (play, "playmode", "Poly: notes can overlap. Mono: each note cuts the previous one. Legato: each note overlaps the next (glide).");
-    setupCombo (rate, "rate", "Step length, synced to the host tempo.");
-    setupCombo (dir, "dir", "Playback direction for every lane.");
-    setupCombo (scale, "scale", "Scale used by Regen to pick pitches and by Snap.");
-    setupCombo (autoRegen, "autoregen", "Regenerates the random values automatically at this interval while playing.");
-    setupNumber (len, "len", "Master length (1-16). Each lane plays its own length or this value, whichever is shorter.");
-    setupNumber (swing, "swing", "Delays every second step. 50% = straight, 75% = full shuffle.");
-    setupNumber (velBlend, "velpct", "Mix between the velocity of the key you play (0%) and the Vel lane (100%).");
-    setupNumber (reset, "reset", "Restarts every lane together after this many steps. 0 = off.");
-    setupNumber (transpose, "transpose", "Shifts the Pitch lane in semitones (Seq mode), before Snap.");
-    snap.setTooltip ("On: pitches move to the nearest note of the scale. Off: the Pitch lane plays exactly as drawn.");
+    setupCombo (mode, "mode", "Mode.\nSeq: plays the Pitch track as a melody, starting from the key you hold (hold C3 and a step with pitch 7 plays G3).\nArp: plays the keys you hold, one per step, in the order set by the Arp pattern menu. The Pitch track is ignored.");
+    setupCombo (arp, "arppat", "Arp pattern (Arp mode only): the order the held keys are played in, e.g. Up, Down, Up-Down, as played, random. The other tracks (On, Gate, Vel, Oct...) still shape each note.");
+    setupCombo (play, "playmode", "Play mode.\nPoly: notes last exactly their Gate and can overlap (Gate over 100%), so only long gates slide on a legato synth.\nMono: one note at a time; each new note cuts the previous one.\nLegato: every note lasts into the next one, so a mono/legato synth glides on every step.");
+    setupCombo (rate, "rate", "Rate: the length of one step, locked to Live's tempo. 1/16 = sixteenth notes, T = triplets, D = dotted.");
+    setupCombo (dir, "dir", "Direction every track plays in: Fwd (1 to 16), Bwd (16 to 1), Bounce (back and forth), or Random (any step).");
+    setupCombo (scale, "scale", "Scale: the notes Regen picks from for the Pitch track (some notes weigh more and come up more often), and the notes Snap moves pitches to.");
+    setupCombo (autoRegen, "autoregen", "Auto Regen: presses Regen for you at this interval while Live plays (e.g. every bar), so the pattern keeps evolving. Off = only when you press Regen. Locked steps are never changed.");
+    setupNumber (len, "len", "Len: master length, 1-16 steps. Every track loops after its own LENGTH or this value, whichever is shorter.");
+    setupNumber (swing, "swing", "Swing: delays every second step. 50% = straight, 66% = triplet feel, 75% = heavy shuffle.");
+    setupNumber (velBlend, "velpct", "Vel%: how much the Vel track sets the note velocity. 100% = only the Vel track, 0% = only how hard you play the key, in between = a mix.");
+    setupNumber (reset, "reset", "Reset: after this many steps every track jumps back to step 1 together, which lines up tracks with different lengths or dividers again. 0 = never.");
+    setupNumber (transpose, "transpose", "Trsp: shifts the whole Pitch track up or down in semitones (Seq mode), before Snap moves notes into the Scale.");
+    snap.setTooltip ("Snap to scale. On: every pitch is moved to the nearest note of the Scale, so nothing plays out of key. Off: the Pitch track plays exactly as drawn.");
     seqPage.addAndMakeVisible (snap);
     snapAtt = std::make_unique<APVTS::ButtonAttachment> (proc.apvts, "snap", snap);
 
     setupLabel (lPlay, "Play"); setupLabel (lRate, "Rate"); setupLabel (lDir, "Dir"); setupLabel (lLen, "Len");
     setupLabel (lSwing, "Swing"); setupLabel (lVel, "Vel%"); setupLabel (lReset, "Reset"); setupLabel (lTrsp, "Trsp");
     setupLabel (lScale, "Scale"); setupLabel (lAuto, "Auto");
+    // each label shows its own control's hint
+    for (auto [lab, ctl] : std::initializer_list<std::pair<juce::Label*, juce::SettableTooltipClient*>> {
+             { &lPlay, &play }, { &lRate, &rate }, { &lDir, &dir }, { &lLen, &len }, { &lSwing, &swing },
+             { &lVel, &velBlend }, { &lReset, &reset }, { &lTrsp, &transpose }, { &lScale, &scale }, { &lAuto, &autoRegen } })
+        lab->setTooltip (ctl->getTooltip());
 
-    regenB.setTooltip ("New random values for every lane whose dice amount is above 0. Locked steps are kept.");
-    undoB.setTooltip ("Back to the pattern before the last Regen (up to 32 steps).");
-    redoB.setTooltip ("Bring back a Regen you undid.");
-    clearB.setTooltip ("Reset every step to its default. Dice amounts, dividers and lane lengths are kept.");
+    regenB.setTooltip ("Regen: new random values for every track, as much as each track's CHANCE allows (0 = that track stays as it is). Locked steps are kept. Undo goes back.");
+    undoB.setTooltip ("Undo: back to the pattern before the last Regen or track re-roll. Up to 32 levels.");
+    redoB.setTooltip ("Redo: brings back a Regen you undid.");
+    clearB.setTooltip ("Clear: sets every step of every track back to its default and unlocks all steps. CHANCE, DIV and LENGTH settings are kept. Undo brings the pattern back.");
     regenB.onClick = [this] { proc.regen(); grid.repaint(); };
     undoB.onClick  = [this] { proc.undo();  grid.repaint(); };
     redoB.onClick  = [this] { proc.redo();  grid.repaint(); };
@@ -485,12 +562,42 @@ SeqPigEditor::SeqPigEditor (SeqPigProcessor& p) : AudioProcessorEditor (&p), pro
     seqPage.addAndMakeVisible (presetPage);
     presetPage.onPresetLoaded = [this] { grid.repaint(); };
 
+    hintsB.setToggleState (loadHintsSetting(), juce::dontSendNotification);
+    hintsB.setTooltip ("Hints: show these help boxes when the mouse rests on a control. Turn off to hide them. "
+                       "Remembered for every SEQ PIG.");
+    hintsB.onClick = [this] { saveHintsSetting (hintsB.getToggleState()); applyHints(); };
+    seqPage.addAndMakeVisible (hintsB);
+    applyHints();
+
     addAndMakeVisible (content);
     content.setBounds (0, 0, baseW, baseH);
     content.setTransform (juce::AffineTransform::scale (uiScale));
     setSize (juce::roundToInt (baseW * uiScale), juce::roundToInt (baseH * uiScale));
     sendLookAndFeelChange();   // controls built before they were attached: rebuild them with the compact style
     startTimerHz (30);
+}
+
+// Hints (tooltips) on/off, stored in "SEQ PIG/settings.xml" next to the presets folder.
+static juce::File settingsFile() { return PresetManager::folder().getParentDirectory().getChildFile ("settings.xml"); }
+
+bool SeqPigEditor::loadHintsSetting()
+{
+    if (auto xml = juce::XmlDocument::parse (settingsFile())) return xml->getBoolAttribute ("hints", true);
+    return true;
+}
+
+void SeqPigEditor::saveHintsSetting (bool on)
+{
+    auto xml = juce::XmlDocument::parse (settingsFile());
+    if (xml == nullptr) xml = std::make_unique<juce::XmlElement> ("SEQPIGSETTINGS");
+    xml->setAttribute ("hints", on);
+    xml->writeTo (settingsFile());
+}
+
+void SeqPigEditor::applyHints()
+{
+    if (hintsB.getToggleState()) { if (tooltips == nullptr) tooltips = std::make_unique<juce::TooltipWindow> (this, 700); }
+    else tooltips.reset();
 }
 
 void SeqPigEditor::paint (juce::Graphics& g) { g.fillAll (CompactLook::bg); }
@@ -512,7 +619,8 @@ void SeqPigEditor::resized()
     at (lScale, A, 91, LW, 15);       at (scale, A + LW, 91, 75, 15);     at (snap, A + 106, 91, 46, 15);
     at (lAuto, A, 108, LW, 15);       at (autoRegen, A + LW, 108, CW, 15); at (clearB, B, 108, 74, 15);
     at (regenB, A, 127, 72, 20);      at (undoB, B, 127, 36, 20);          at (redoB, B + 38, 127, 36, 20);
-    at (presetPage, A, 151, 150, 4 + gridH - 151);   // preset browser fills the rest of the column
+    at (presetPage, A, 151, 150, 4 + gridH - 151 - 19);   // preset browser fills the rest of the column
+    at (hintsB, A + 2, 4 + gridH - 16, 70, 15);
 }
 
 void SeqPigEditor::timerCallback()

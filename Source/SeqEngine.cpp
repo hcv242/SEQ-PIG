@@ -54,6 +54,7 @@ void Pattern::initLanes() {
 void Pattern::setStep(int l, int i, int v) { base[l][i] = v; gen[l][i] = v; }
 
 void Pattern::clearPattern() {
+    pushHist();                 // so Undo can bring the pattern back
     auto a = amt; auto d = div; auto ln = llen;
     initLanes();
     amt = a; div = d; llen = ln;

@@ -181,7 +181,11 @@ private:
     PresetManager presetManager { proc };
     PresetPage presetPage { proc, presetManager };   // page 2
 
-    juce::TooltipWindow tooltips { this, 600 };
+    std::unique_ptr<juce::TooltipWindow> tooltips;   // null = hints off
+    juce::ToggleButton hintsB { "Hints" };
+    static bool loadHintsSetting();
+    static void saveHintsSetting (bool on);
+    void applyHints();
 
     using APVTS = juce::AudioProcessorValueTreeState;
     juce::ComboBox mode, arp, play, rate, dir, scale, autoRegen;
