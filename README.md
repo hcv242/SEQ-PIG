@@ -7,7 +7,10 @@ Seq and Arp modes (17 arp patterns), Poly / Mono / Legato, swing, Reset, transpo
 It follows the host's tempo and song position (starting at bar 1 step 5 plays step 5),
 including loops.
 
-## Download a ready-built plugin (GitHub Actions)
+## Download a ready-built plugin
+
+The GitHub build runs only when you start it: open the repository's **Actions** tab, pick **Build SEQ PIG**, click **Run workflow**. When it finishes, the downloads are under **Artifacts** on that run's page.
+ (GitHub Actions)
 
 Every push builds the plugin on GitHub. Open the repository's **Actions** tab, click the
 latest **Build SEQ PIG** run, and download **SEQ_PIG_VST3_macOS** (or **..._Windows**)

@@ -1,9 +1,11 @@
 name: Build SEQ PIG
 
+# Runs only when started by hand: GitHub > Actions > Build SEQ PIG > Run workflow
+# (or when a version tag like v1.0 is pushed). Plain pushes don't build, so no emails on every change.
 on:
-  push:
-  pull_request:
   workflow_dispatch:
+  push:
+    tags: [ "v*" ]
 
 jobs:
   macos:
