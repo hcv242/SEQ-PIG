@@ -182,6 +182,21 @@ int main() {
         t.undo(); t.undo(); ok = true; for (int i = 0; i < NSTEPS; ++i) ok &= t.base[L_PITCH][i] == i % 12 && t.base[L_OCT][i] == 0;
         CHECK(ok, "Undo after transposing");
     }
+    { // 6e. Auto Gen: regenerates while playing, as much as CHANCE allows
+        auto count = [STEP](int autoregen, int amt) {
+            Run r; plain(r.pat); r.pat.P.autoregen = autoregen; r.pat.P.rate = 4;   // 1/16
+            for (int l = 0; l < 6; ++l) r.pat.amt[l] = amt;
+            const auto before = r.pat.base;
+            r.go((long long)(STEP * 16 * 3 + 500), {{0, {60, 100}}}, stopped);       // 3 bars, key held
+            int d = 0; for (int l = 0; l < 6; ++l) for (int i = 0; i < 16; ++i) d += r.pat.eff(l, i) != before[l][i];
+            return std::make_pair(d, r.pat.hasGen);
+        };
+        const auto on = count(5, 50), zero = count(5, 0), off = count(0, 50);
+        std::printf("     (changed values: Auto Gen 1 bar + CHANCE 50: %d, CHANCE 0: %d, Auto Gen off: %d)\n", on.first, zero.first, off.first);
+        CHECK(on.first > 10 && on.second, "Auto Gen every bar changes the pattern while playing");
+        CHECK(zero.first == 0, "Auto Gen with CHANCE 0 on every track changes nothing");
+        CHECK(off.first == 0, "Auto Gen off: nothing changes by itself");
+    }
     { // 6d. step actions (right-click a step number)
         Pattern p; for (int i = 0; i < NSTEPS; ++i) { p.setStep(L_PITCH, i, i % 12); p.setStep(L_VEL, i, 10 + i); }
         const auto s5 = p.getStepValues(5);
