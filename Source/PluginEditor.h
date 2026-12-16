@@ -14,6 +14,8 @@ public:
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
+    void mouseMove (const juce::MouseEvent&) override;   // the hovered step shows its value
+    void mouseExit (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
     static constexpr float LW = 150.0f, HH = 14.0f;   // label column = right panel width
     static constexpr float RX = 34.0f, RW = 13.0f;    // rotate-left / rotate-right buttons: x of the first, width of each
@@ -33,6 +35,8 @@ private:
     float rowH() const { return ((float) getHeight() - HH) / (float) seqpig::NL; }
     static constexpr int COLS = 16;                     // steps shown at once; two pages for 32 steps
     int page = 0;                                       // 0 = steps 1-16, 1 = steps 17-32
+    int hoverLane = -1, hoverStep = -1;                 // step under the mouse (its value is shown)
+    int lastPaintStep = -1;                             // step being drawn while dragging
     static juce::Rectangle<float> pageTab (int pg) { return { 34.0f + (float) pg * 34.0f, 1.0f, 32.0f, HH - 2.0f }; }
     int stepAtX (float x) const { return page * COLS + juce::jlimit (0, COLS - 1, (int) ((x - LW) / cellW())); }
     float cellW() const { return ((float) getWidth() - LW) / (float) COLS; }

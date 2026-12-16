@@ -300,6 +300,33 @@ void GridComponent::paint (juce::Graphics& g)
             g.drawRect (juce::Rectangle<float> (LW + (float) (pp - page * COLS) * cw + 1, y + 1.5f, cw - 2, rh - 2), 1.5f);
         }
     }
+    // value of the step under the mouse (also while dragging it)
+    {
+        const int hl = drag == Drag::Paint ? dragLane : hoverLane;
+        const int hs = drag == Drag::Paint ? lastPaintStep : hoverStep;
+        if (hl >= 0 && hs >= page * COLS && hs < page * COLS + COLS)
+        {
+            static const char* names[] = { "C","C#","D","D#","E","F","F#","G","G#","A","A#","B","C+" };
+            const int v = snap.eff (hl, hs);
+            juce::String t;
+            switch (hl)
+            {
+                case L_ON:    t = v > 0 ? "ON" : "OFF"; break;
+                case L_PITCH: t = snap.P.mode == 0 ? juce::String (names[juce::jlimit (0, 12, v)]) : juce::String (v); break;
+                case L_GATE:  t = juce::String (v) + "%"; break;
+                case L_OCT:   t = (v > 0 ? "+" : "") + juce::String (v); break;
+                case L_PROB:  t = juce::String (v) + "%"; break;
+                default:      t = juce::String (v); break;
+            }
+            const float x0 = LW + (float) (hs - page * COLS) * cw, y0 = HH + (float) rowOf (hl) * rh;
+            const auto box = juce::Rectangle<float> (x0 + 1, y0 + rh / 2 - 8, cw - 2, 16);
+            g.setColour (juce::Colour (0xee1c1d21)); g.fillRoundedRectangle (box, 3.0f);
+            g.setColour (laneColour (hl)); g.drawRoundedRectangle (box, 3.0f, 1.0f);
+            g.setFont (juce::FontOptions (10.0f, juce::Font::bold));
+            g.setColour (juce::Colours::white);
+            g.drawText (t, box, juce::Justification::centred);
+        }
+    }
     if (snap.P.mode == 1)
     {
         g.setColour (juce::Colour (0xff999999)); g.setFont (juce::FontOptions (7.0f));
@@ -347,6 +374,7 @@ void GridComponent::mouseDown (const juce::MouseEvent& e)
     }
     else if (l == L_ON) { paintVal = p.eff (l, i) > 0 ? 0 : 1; p.setStep (l, i, paintVal); drag = Drag::Paint; }
     else { p.setStep (l, i, valueAt (l, y)); drag = Drag::Paint; }
+    lastPaintStep = i;
     repaint();
 }
 
@@ -395,6 +423,7 @@ void GridComponent::mouseDrag (const juce::MouseEvent& e)
             if (x >= LW)
             {
                 const int i = stepAtX (x);
+                lastPaintStep = i;
                 const float top = HH + (float) rowOf (l) * rowH();
                 p.setStep (l, i, l == L_ON ? paintVal : valueAt (l, juce::jlimit (top, top + rowH(), y)));
             }
@@ -484,6 +513,22 @@ void GridComponent::showCCMenu()
                          if (safe == nullptr || id <= 0) return;
                          safe->setCCIndex (id == 1 ? 0 : id >= 1000 ? id - 1000 + 1 : id - 2 + 1);
                      });
+}
+
+void GridComponent::mouseMove (const juce::MouseEvent& e)
+{
+    int hl = -1, hs = -1;
+    if (e.position.x >= LW && e.position.y >= HH)
+    {
+        hl = laneAtRow (juce::jlimit (0, NL - 1, (int) ((e.position.y - HH) / rowH())));
+        hs = stepAtX (e.position.x);
+    }
+    if (hl != hoverLane || hs != hoverStep) { hoverLane = hl; hoverStep = hs; repaint(); }
+}
+
+void GridComponent::mouseExit (const juce::MouseEvent&)
+{
+    if (hoverLane >= 0) { hoverLane = hoverStep = -1; repaint(); }
 }
 
 void GridComponent::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
