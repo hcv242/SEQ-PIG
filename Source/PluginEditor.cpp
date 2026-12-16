@@ -200,7 +200,7 @@ juce::String GridComponent::getTooltip()
                 return juce::String ("EDIT ALL is ") + (editAll ? "ON" : "off") + ". While it's on, changing one track's CHANCE, DIV, LENGTH, ROTATE, "
                        "dice (Regen) or Alt-click reset does the same to every track. Click to switch it " + (editAll ? "off." : "on.");
             return "The lock row. Click a step number on the right to lock that step."
-                   "\nThe grid shows 16 steps, or all 32 (half as wide) when a track plays more than 16 (Len and its LENGTH above 16).";
+                   "\nThe grid shows 16 steps when Len (right panel) is 16 or less, and all 32 (half as wide) when it's more.";
         }
         const int i = stepAtX (x);
         bool locked;
@@ -785,11 +785,10 @@ void GridComponent::applyShape (int c, int id)
     repaint();
 }
 
-void GridComponent::updateCols (const Pattern& p)
+void GridComponent::updateCols (const Pattern&)
 {
-    int longest = 0;
-    for (int l = 0; l < NL; ++l) if (shown (l)) longest = juce::jmax (longest, p.laneLen (l));
-    COLS = longest > 16 ? 32 : 16;
+    // zoom: Len (right panel) 16 or less shows 16 steps, more than 16 shows all 32
+    COLS = proc.apvts.getRawParameterValue ("len")->load() > 16.5f ? 32 : 16;
 }
 
 int GridComponent::columns()
@@ -1022,7 +1021,7 @@ SeqPigEditor::SeqPigEditor (SeqPigProcessor& p) : AudioProcessorEditor (&p), pro
     setupCombo (dir, "dir", "Direction every track plays in: Fwd (1 to 16), Bwd (16 to 1), Bounce (back and forth), or Random (any step).");
     setupCombo (scale, "scale", "Scale: the notes Regen picks from for the Pitch track (some notes weigh more and come up more often), and the notes Snap moves pitches to.");
     setupCombo (autoRegen, "autoregen", "Auto Gen: presses Regen for you at this interval while Live plays (e.g. every bar), so the pattern keeps evolving. Off = only when you press Regen. Locked steps are never changed.");
-    setupNumber (len, "len", "Len: master length, 1-32 steps (new patterns use 16). Every track loops after its own LENGTH or this value, whichever is shorter. When a track plays more than 16 steps, the grid shows all 32 (half as wide).");
+    setupNumber (len, "len", "Len: master length, 1-32 steps (new patterns use 16). Every track loops after its own LENGTH or this value, whichever is shorter. Len 16 or less shows 16 steps; more than 16 shows all 32 (half as wide).");
     setupNumber (swing, "swing", "Swing: delays every second step. 50% = straight, 66% = triplet feel, 75% = heavy shuffle.");
     setupNumber (velBlend, "velpct", "Vel%: how much the Vel track sets the note velocity. 100% = only the Vel track, 0% = only how hard you play the key, in between = a mix.");
     setupNumber (reset, "reset", "Reset: after this many steps every track jumps back to step 1 together, which lines up tracks with different lengths or dividers again. 0 = never.");
@@ -1207,5 +1206,6 @@ void SeqPigEditor::timerCallback()
 {
     relayout();   // a preset, Undo or the host may change the number of CC tracks
     const int v = proc.patternVersion.load();
-    if (proc.running.load() || v != lastVersion) { lastVersion = v; grid.repaint(); }
+    const int lenNow = (int) proc.apvts.getRawParameterValue ("len")->load();   // Len changes the zoom (16 / 32 steps)
+    if (proc.running.load() || v != lastVersion || lenNow != lastLen) { lastVersion = v; lastLen = lenNow; grid.repaint(); }
 }

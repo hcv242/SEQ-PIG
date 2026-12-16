@@ -244,6 +244,7 @@ private:
     static constexpr int baseW = 800;
     int gridH = 0, baseH = 0;           // grow with the number of CC tracks
     int ccLayout = 0;
+    int lastLen = -1;                   // to redraw the grid when Len changes the zoom
     void relayout();                    // sizes the grid and the window for the CC tracks shown
     static constexpr float uiScale = 1.5f;
     juce::Component content;   // holds both pages; scaled by uiScale
