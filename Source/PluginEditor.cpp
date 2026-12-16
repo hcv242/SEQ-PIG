@@ -267,9 +267,9 @@ void GridComponent::paint (juce::Graphics& g)
             {
                 const float hh = (rh - 5) / 2 * (float) std::abs (v) / 3.0f;   // OCT is -3..+3
                 g.fillRect (x0 + 3, v >= 0 ? mid - hh : mid, cw - 6, juce::jmax (1.0f, hh));
-                g.setColour (juce::Colours::white.withAlpha (0.8f * alpha));
-                g.setFont (juce::FontOptions (8.0f));
-                g.drawText ((v > 0 ? "+" : "") + juce::String (v), juce::Rectangle<float> (x0 + 3, y, cw, rh), juce::Justification::centredLeft);
+                g.setColour (juce::Colours::white.withAlpha (0.92f * alpha));       // same place and size as the note names
+                g.setFont (juce::FontOptions (10.5f, juce::Font::bold));
+                g.drawText ((v > 0 ? "+" : "") + juce::String (v), juce::Rectangle<float> (x0 + 3, y + 2, cw, 13), juce::Justification::centredLeft);
             }
             else
             {
