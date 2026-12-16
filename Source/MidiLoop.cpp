@@ -167,6 +167,22 @@ Steps importNotes (std::vector<std::array<double, 4>> raw, int ppq, const juce::
         out.on[(size_t) k] = 1; out.pitch[(size_t) k] = pt; out.oct[(size_t) k] = o; out.vel[(size_t) k] = m.vel;
         out.gate[(size_t) k] = (int) std::max (5.0, std::min (200.0, roundEven (remaining * 100)));
     }
+    // a 32-step line whose second half repeats the first exactly becomes 16 steps
+    if (out.length == 32)
+    {
+        bool same = true;
+        for (int i = 0; i < 16 && same; ++i)
+        {
+            const size_t a = (size_t) i, b = (size_t) i + 16;
+            same = out.on[a] == out.on[b]
+                && (out.on[a] == 0 || (out.pitch[a] == out.pitch[b] && out.oct[a] == out.oct[b] && out.gate[a] == out.gate[b] && out.vel[a] == out.vel[b]));
+        }
+        if (same)
+        {
+            out.length = 16;
+            for (size_t i = 16; i < 32; ++i) { out.on[i] = 0; out.pitch[i] = 0; out.oct[i] = 0; out.vel[i] = 100; out.gate[i] = 50; }
+        }
+    }
     out.ok = true;
     return out;
 }

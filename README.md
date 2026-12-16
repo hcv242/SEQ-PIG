@@ -86,7 +86,7 @@ Preset files (`.seqpig`) are kept in `~/Library/Application Support/SEQ-P/Preset
 
 14 acid patterns (tags `acid` / `acid sour`) are installed into the presets folder the first time the plugin opens, tagged `factory`, `acid` / `acid sour` and `slide`. They load in **Poly** play mode: where the original pattern has a slide, the note before the slide step has a 115% gate, so it overlaps the next note and a mono/legato synth with glide slides there (and only there). A long gate into the same pitch ties the notes, like a 303.
 
-Deleted factory presets don't come back. To reinstall them, delete the hidden `.factory-presets-v8` file in the presets folder.
+Deleted factory presets don't come back. To reinstall them, delete the hidden `.factory-presets-v9` file in the presets folder.
 
 ## Locking steps
 
@@ -123,7 +123,7 @@ Tracks can be up to 32 steps. New patterns use 16. Raise **Len** (right panel) a
 
 638 basslines converted from MIDI files (tags `bassline`, the pack and folder names, and `slide`). Exact duplicates were removed (their tags were merged into the copy that was kept). Each one:
 
-- starts at the bar where the line begins and uses its first 32 steps (16 if it fits in one bar);
+- starts at the bar where the line begins and uses its first 32 steps (16 if it fits in one bar, or if its second bar repeats the first exactly);
 - keeps the notes exactly as written (Scale **Chromatic**, **Snap off**), one octave below the key in its file name: hold that key and it plays an octave lower than the MIDI file;
 - plays in **Poly**, so slides work like in the originals: where two notes overlap, the first note's gate reaches just past the start of the next, and a mono/legato synth with glide slides there (and only there);
 - holds notes longer than 2 steps as ties (the same pitch on the next steps, overlapping);
