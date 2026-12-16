@@ -93,7 +93,7 @@ bool PresetManager::save (const juce::String& rawName, const juce::StringArray& 
 
 void PresetManager::installFactoryPresets()
 {
-    auto marker = folder().getChildFile (".factory-presets-v2");   // new version: (re)write the factory presets
+    auto marker = folder().getChildFile (".factory-presets-v3");   // new version: (re)write the factory presets
     if (marker.existsAsFile()) return;
     rescan();
 
@@ -108,7 +108,7 @@ void PresetManager::installFactoryPresets()
         int scaleIdx = 0;
         for (size_t i = 0; i < seqpig::SCALES.size(); ++i)
             if (juce::String (seqpig::SCALES[i].name) == fp.scale) scaleIdx = (int) i;
-        set ("mode", 0); set ("playmode", 0); set ("rate", 4); set ("dir", 0); set ("len", 16);
+        set ("mode", 0); set ("playmode", 2); set ("rate", 4); set ("dir", 0); set ("len", 16);   // playmode 2 = Legato
         set ("swing", 50); set ("velpct", (float) fp.velpct); set ("reset", 0); set ("transpose", 0);
         set ("snap", 1); set ("scale", (float) scaleIdx); set ("autoregen", 0); set ("ccnum", 0);
         {

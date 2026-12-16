@@ -82,9 +82,9 @@ Preset files (`.seqpig`) are kept in `~/Library/Application Support/SEQ-P/Preset
 
 ### Factory presets
 
-14 acid patterns (Acid 1–9, Acid Sour 1–5) are installed into the presets folder the first time the plugin opens, tagged `factory`, `acid` / `acid sour` and `slide`. They use **Poly** play mode. Where the original pattern has a slide, the note before the slide step has a 115% gate, so it overlaps the next note: put your synth in mono/legato mode with glide (portamento) to hear the slides. A long gate into the same pitch ties the notes, like a 303.
+14 acid patterns (Acid 1–9, Acid Sour 1–5) are installed into the presets folder the first time the plugin opens, tagged `factory`, `acid` / `acid sour` and `slide`. They load in **Legato** play mode, so every note overlaps the next and a mono/legato synth with glide slides between all of them. Where the original pattern has a slide, the note before the slide step also has a 115% gate; switch Play to **Poly** to hear only those marked slides. A long gate into the same pitch ties the notes, like a 303.
 
-Deleted factory presets don't come back. To reinstall them, delete the hidden `.factory-presets-v2` file in the presets folder.
+Deleted factory presets don't come back. To reinstall them, delete the hidden `.factory-presets-v3` file in the presets folder.
 
 ## Locking steps
 

@@ -1,6 +1,6 @@
 // Generated from screenshots of the Pigments "Acid" / "Acid Sour" sequencer presets.
 // Slide steps are made with long gates: the note before a slide step lasts 115% of a step,
-// so it overlaps the slide note (legato). Set your synth to mono/legato with glide.
+// so it overlaps the slide note. The presets load in Legato play mode (every note overlaps the next).
 #pragma once
 #include <array>
 
