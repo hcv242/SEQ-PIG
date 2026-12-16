@@ -21,6 +21,7 @@ enum Lane { L_ON = 0, L_PITCH, L_OCT, L_VEL, L_PROB, L_GATE, L_CC };
 
 struct LaneInfo { const char* name; int min, max, def, amt; float r, g, b; };
 extern const std::array<LaneInfo, NL> LANES;
+int defaultStep(int lane, int step);   // a step's default value (CC: triangle)
 
 struct ScaleInfo { const char* name; std::array<double, 12> w; };
 extern const std::vector<ScaleInfo> SCALES;

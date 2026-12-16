@@ -86,7 +86,7 @@ Preset files (`.seqpig`) are kept in `~/Library/Application Support/SEQ-P/Preset
 
 14 acid patterns (tags `acid` / `acid sour`) are installed into the presets folder the first time the plugin opens, tagged `factory`, `acid` / `acid sour` and `slide`. They load in **Poly** play mode: where the original pattern has a slide, the note before the slide step has a 115% gate, so it overlaps the next note and a mono/legato synth with glide slides there (and only there). A long gate into the same pitch ties the notes, like a 303.
 
-Deleted factory presets don't come back. To reinstall them, delete the hidden `.factory-presets-v9` file in the presets folder.
+Deleted factory presets don't come back. To reinstall them, delete the hidden `.factory-presets-v10` file in the presets folder.
 
 ## Locking steps
 
@@ -94,7 +94,7 @@ The top row (marked **LOCK**) holds the step numbers. Click a number to lock tha
 
 ## CC track
 
-The bottom track sends a MIDI CC. The track name shows the controller, e.g. **CC 74**: click it for a list, or drag up/down or scroll on it. **CC off** sends nothing. Each step's bar is the CC value (0–127). It is sent on every step of the CC track (it has its own DIV and LENGTH), whether a note plays or not, and only when the value changes. To control something in Live, MIDI-map it or use the synth's own CC learn.
+The bottom track sends a MIDI CC. New patterns start the CC track as a triangle (0 up to 127 at step 9 and back down). The track name shows the controller, e.g. **CC 74**: click it for a list, or drag up/down or scroll on it. **CC off** sends nothing. Each step's bar is the CC value (0–127). It is sent on every step of the CC track (it has its own DIV and LENGTH), whether a note plays or not, and only when the value changes. To control something in Live, MIDI-map it or use the synth's own CC learn.
 
 ## Hints
 

@@ -41,10 +41,17 @@ Pattern::Pattern() : rng(std::random_device{}()) {
     regenAll(); // like Pigments, start from a random pattern
 }
 
+// Default value of a step. The CC track starts as a triangle over 16 steps (0 up to 127 at step 9, back down),
+// repeated on steps 17-32; every other track starts flat at its default.
+int defaultStep(int l, int i) {
+    if (l != L_CC) return LANES[l].def;
+    const int k = i % 16;
+    return (int)std::lround(127.0 * (k <= 8 ? k : 16 - k) / 8.0);
+}
+
 void Pattern::initLanes() {
     for (int l = 0; l < NL; ++l) {
-        base[l].fill(LANES[l].def);
-        gen[l].fill(LANES[l].def);
+        for (int i = 0; i < NSTEPS; ++i) base[l][i] = gen[l][i] = defaultStep(l, i);
         amt[l] = LANES[l].amt; div[l] = 1; llen[l] = 16;
     }
     lock.fill(0);
@@ -60,7 +67,7 @@ void Pattern::clearPattern() {
     amt = a; div = d; llen = ln;
 }
 
-void Pattern::resetLane(int l) { for (int i = 0; i < NSTEPS; ++i) setStep(l, i, LANES[l].def); }
+void Pattern::resetLane(int l) { for (int i = 0; i < NSTEPS; ++i) setStep(l, i, defaultStep(l, i)); }
 
 void Pattern::rotateLane(int l, int d) {
     int n = laneLen(l);
