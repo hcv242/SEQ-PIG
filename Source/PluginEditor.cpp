@@ -304,7 +304,7 @@ void GridComponent::paint (juce::Graphics& g)
     {
         const int hl = drag == Drag::Paint ? dragLane : hoverLane;
         const int hs = drag == Drag::Paint ? lastPaintStep : hoverStep;
-        if (hl >= 0 && hs >= page * COLS && hs < page * COLS + COLS)
+        if (hl >= 0 && hl != L_PITCH && hs >= page * COLS && hs < page * COLS + COLS)   // PITCH already shows its note
         {
             static const char* names[] = { "C","C#","D","D#","E","F","F#","G","G#","A","A#","B","C+" };
             const int v = snap.eff (hl, hs);
