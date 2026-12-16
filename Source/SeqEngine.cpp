@@ -13,6 +13,9 @@ const std::array<LaneInfo, NL> LANES = {{
     {"Prob",  0, 100, 100, 0,  0.65f, 0.50f, 0.95f},
     {"Gate",  5, 200,  50, 0,  0.35f, 0.70f, 0.95f},
     {"CC",    0, 127,  64, 0,  0.95f, 0.45f, 0.65f},
+    {"CC2",   0, 127,  64, 0,  0.30f, 0.85f, 0.80f},
+    {"CC3",   0, 127,  64, 0,  0.75f, 0.90f, 0.35f},
+    {"CC4",   0, 127,  64, 0,  0.98f, 0.62f, 0.35f},
 }};
 
 // Note weights read from Pigments' scale editor (Regen picks notes with these
@@ -91,6 +94,73 @@ void Mseg::rotate(double shift) {
     if ((int)r.size() > MSEG_MAX) { r[MSEG_MAX - 1] = r.back(); }
     for (int i = 0; i < n; ++i) p[i] = r[i];
 }
+void Mseg::invert() { for (int i = 0; i < n; ++i) { p[i].y = 127 - p[i].y; p[i].c = -p[i].c; } }
+void Mseg::reverse() {
+    std::array<MsegPoint, MSEG_MAX> q{};
+    for (int i = 0; i < n; ++i) {
+        q[i] = p[n - 1 - i]; q[i].x = 1 - q[i].x;
+        q[i].c = i < n - 1 ? -p[n - 2 - i].c : 0;   // a segment's bend flips when it runs backwards
+    }
+    p = q;
+}
+
+const std::vector<const char*> SHAPE_NAMES = {"Triangle", "Ramp up", "Ramp down", "Square", "Pulse 25%", "Sine", "Exp rise",
+    "Exp fall", "S-curve", "Bounce", "4 Steps", "Triangle x2", "Saw x2", "Flat", "Random"};
+
+void Pattern::setShape(int c, int shape) {
+    if (c < 0 || c >= NCC) return;
+    pushHist();
+    Mseg& m = mseg[c];
+    auto set = [&m](std::initializer_list<MsegPoint> pts) { m.n = 0; for (auto& q : pts) if (m.n < MSEG_MAX) m.p[m.n++] = q; };
+    switch (shape) {
+        case 0: set({{0, 0, 0}, {0.5f, 127, 0}, {1, 0, 0}}); break;
+        case 1: set({{0, 0, 0}, {1, 127, 0}}); break;
+        case 2: set({{0, 127, 0}, {1, 0, 0}}); break;
+        case 3: set({{0, 127, 0}, {0.5f, 127, 0}, {0.5f, 0, 0}, {1, 0, 0}}); break;
+        case 4: set({{0, 127, 0}, {0.25f, 127, 0}, {0.25f, 0, 0}, {1, 0, 0}}); break;
+        case 5: set({{0, 64, -0.35f}, {0.25f, 127, 0.35f}, {0.5f, 64, -0.35f}, {0.75f, 0, 0.35f}, {1, 64, 0}}); break;
+        case 6: set({{0, 0, 0.6f}, {1, 127, 0}}); break;
+        case 7: set({{0, 127, -0.6f}, {1, 0, 0}}); break;
+        case 8: set({{0, 0, 0.5f}, {0.5f, 64, -0.5f}, {1, 127, 0}}); break;
+        case 9: set({{0, 127, 0.5f}, {0.25f, 0, -0.5f}, {0.5f, 90, 0.5f}, {0.75f, 0, -0.5f}, {0.875f, 45, 0.5f}, {1, 0, 0}}); break;
+        case 10: set({{0, 0, 0}, {0.25f, 0, 0}, {0.25f, 42, 0}, {0.5f, 42, 0}, {0.5f, 85, 0}, {0.75f, 85, 0}, {0.75f, 127, 0}, {1, 127, 0}}); break;
+        case 11: set({{0, 0, 0}, {0.25f, 127, 0}, {0.5f, 0, 0}, {0.75f, 127, 0}, {1, 0, 0}}); break;
+        case 12: set({{0, 0, 0}, {0.5f, 127, 0}, {0.5f, 0, 0}, {1, 127, 0}}); break;
+        case 13: set({{0, 64, 0}, {1, 64, 0}}); break;
+        default: {                                       // Random: 9 smooth points
+            m.n = 9;
+            for (int i = 0; i < 9; ++i) m.p[i] = {i / 8.0f, (float)std::lround(rand01() * 127), (float)(rand01() * 0.6 - 0.3)};
+        }
+    }
+    msegGen[c] = m;
+}
+
+void Pattern::flipCurve(int c, bool rev) {
+    if (c < 0 || c >= NCC) return;
+    pushHist();
+    if (rev) mseg[c].reverse(); else mseg[c].invert();
+    msegGen[c] = mseg[c];
+}
+
+bool Pattern::addCCTrack() {
+    if (ccTracks >= NCC) return false;
+    resetLane(L_CC + ccTracks);
+    amt[L_CC + ccTracks] = LANES[L_CC + ccTracks].amt; div[L_CC + ccTracks] = 1; llen[L_CC + ccTracks] = 16;
+    ++ccTracks;
+    return true;
+}
+
+bool Pattern::removeCCTrack(int c) {
+    if (ccTracks <= 1 || c < 0 || c >= ccTracks) return false;
+    for (int k = c; k < NCC - 1; ++k) {
+        const int a = L_CC + k, b = a + 1;
+        base[a] = base[b]; gen[a] = gen[b]; amt[a] = amt[b]; div[a] = div[b]; llen[a] = llen[b];
+        mseg[k] = mseg[k + 1]; msegGen[k] = msegGen[k + 1]; P.ccnum[k] = P.ccnum[k + 1];
+    }
+    --ccTracks;
+    return true;
+}
+
 bool Mseg::operator==(const Mseg& o) const {
     if (n != o.n) return false;
     for (int i = 0; i < n; ++i) if (p[i].x != o.p[i].x || p[i].y != o.p[i].y || p[i].c != o.p[i].c) return false;
@@ -100,7 +170,7 @@ bool Mseg::operator==(const Mseg& o) const {
 // Default value of a step. The CC track starts as a triangle over 16 steps (0 up to 127 at step 9, back down),
 // repeated on steps 17-32; every other track starts flat at its default.
 int defaultStep(int l, int i) {
-    if (l != L_CC) return LANES[l].def;
+    if (!isCC(l)) return LANES[l].def;
     const int k = i % 16;
     return (int)std::lround(127.0 * (k <= 8 ? k : 16 - k) / 8.0);
 }
@@ -108,9 +178,10 @@ int defaultStep(int l, int i) {
 void Pattern::initLanes() {
     for (int l = 0; l < NL; ++l) {
         for (int i = 0; i < NSTEPS; ++i) base[l][i] = gen[l][i] = defaultStep(l, i);
-        if (l == L_CC) { mseg.setDefault(); msegGen = mseg; }
+        if (isCC(l)) { mseg[l - L_CC].setDefault(); msegGen[l - L_CC] = mseg[l - L_CC]; }
         amt[l] = LANES[l].amt; div[l] = 1; llen[l] = 16;
     }
+    ccTracks = 1;
     lock.fill(0);
     hasGen = false;
 }
@@ -119,19 +190,19 @@ void Pattern::setStep(int l, int i, int v) { base[l][i] = v; gen[l][i] = v; }
 
 void Pattern::clearPattern() {
     pushHist();                 // so Undo can bring the pattern back
-    auto a = amt; auto d = div; auto ln = llen;
+    auto a = amt; auto d = div; auto ln = llen; const int cc = ccTracks;
     initLanes();
-    amt = a; div = d; llen = ln;
+    amt = a; div = d; llen = ln; ccTracks = cc;   // Clear keeps the CC tracks you added
 }
 
 void Pattern::resetLane(int l) {
     for (int i = 0; i < NSTEPS; ++i) setStep(l, i, defaultStep(l, i));
-    if (l == L_CC) { mseg.setDefault(); msegGen = mseg; }
+    if (isCC(l)) { mseg[l - L_CC].setDefault(); msegGen[l - L_CC] = mseg[l - L_CC]; }
 }
 
 void Pattern::rotateLane(int l, int d) {
     int n = laneLen(l);
-    if (l == L_CC) { mseg.rotate((double)d / std::max(1, n)); msegGen.rotate((double)d / std::max(1, n)); }
+    if (isCC(l)) { mseg[l - L_CC].rotate((double)d / std::max(1, n)); msegGen[l - L_CC].rotate((double)d / std::max(1, n)); }
     auto b = base[l], g = gen[l];
     for (int i = 0; i < n; ++i) {
         int src = (int)mod(i - d, n);
@@ -160,11 +231,12 @@ int Pattern::snapToScale(int p) const {
 
 void Pattern::regenLane(int l) {
     if (!hasGen) gen = base;
-    if (l == L_CC) {                                 // the CC curve: move each point's height towards a random value
-        msegGen = mseg;
+    if (isCC(l)) {                                   // a CC curve: move each point's height towards a random value
+        const int k = l - L_CC;
+        msegGen[k] = mseg[k];
         const double a = amt[l] / 100.0;
-        if (a > 0) for (int i = 0; i < msegGen.n; ++i)
-            msegGen.p[i].y = (float)std::clamp(mseg.p[i].y + a * (rand01() * 127 - mseg.p[i].y), 0.0, 127.0);
+        if (a > 0) for (int i = 0; i < msegGen[k].n; ++i)
+            msegGen[k].p[i].y = (float)std::clamp(mseg[k].p[i].y + a * (rand01() * 127 - mseg[k].p[i].y), 0.0, 127.0);
     }
     double a = amt[l] / 100.0;
     int lo = LANES[l].min, hi = LANES[l].max;
@@ -315,7 +387,7 @@ int Pattern::autoRegenEvery() const {
 }
 
 std::vector<double> Pattern::getState() const {
-    std::vector<double> a{5, hasGen ? 1.0 : 0.0};
+    std::vector<double> a{6, hasGen ? 1.0 : 0.0};
     for (int l = 0; l < NL; ++l) for (int v : base[l]) a.push_back(v);
     for (int l = 0; l < NL; ++l) for (int v : gen[l]) a.push_back(v);
     for (int v : amt) a.push_back(v);
@@ -323,16 +395,18 @@ std::vector<double> Pattern::getState() const {
     for (int v : llen) a.push_back(v);
     for (int v : lock) a.push_back(v);
     a.push_back(P.autoregen);
-    for (const Mseg* m : {&mseg, &msegGen}) {
-        a.push_back(m->n);
-        for (int i = 0; i < m->n; ++i) { a.push_back(m->p[i].x); a.push_back(m->p[i].y); a.push_back(m->p[i].c); }
-    }
+    a.push_back(ccTracks);
+    for (int k = 0; k < NCC; ++k)
+        for (const Mseg* m : {&mseg[k], &msegGen[k]}) {
+            a.push_back(m->n);
+            for (int i = 0; i < m->n; ++i) { a.push_back(m->p[i].x); a.push_back(m->p[i].y); a.push_back(m->p[i].c); }
+        }
     return a;
 }
 
 bool Pattern::setState(const std::vector<double>& a) {
     const size_t need = 2 + 2 * NL * NSTEPS + 3 * NL + NSTEPS;
-    if (a.size() < need || a[0] != 5) return false;
+    if (a.size() < need || a[0] != 6) return false;
     size_t k = 2;
     hasGen = a[1] > 0;
     for (int l = 0; l < NL; ++l) for (int i = 0; i < NSTEPS; ++i) base[l][i] = (int)a[k++];
@@ -342,14 +416,16 @@ bool Pattern::setState(const std::vector<double>& a) {
     for (int l = 0; l < NL; ++l) llen[l] = clampi((int)a[k++], 1, NSTEPS);
     for (int i = 0; i < NSTEPS; ++i) lock[i] = (int)a[k++];
     if (k < a.size()) P.autoregen = clampi((int)a[k++], 0, (int)REGEN_TICKS.size() - 1);
-    mseg.setDefault(); msegGen = mseg;
-    for (Mseg* m : {&mseg, &msegGen}) {
-        if (k >= a.size()) break;
-        const int cnt = clampi((int)a[k++], 0, MSEG_MAX);
-        if (cnt < 2 || k + 3 * (size_t)cnt > a.size()) break;
-        m->n = cnt;
-        for (int i = 0; i < cnt; ++i) { m->p[i].x = (float)a[k]; m->p[i].y = (float)a[k + 1]; m->p[i].c = (float)a[k + 2]; k += 3; }
-    }
+    for (int c = 0; c < NCC; ++c) { mseg[c].setDefault(); msegGen[c] = mseg[c]; }
+    ccTracks = k < a.size() ? clampi((int)a[k++], 1, NCC) : 1;
+    for (int c = 0; c < NCC; ++c)
+        for (Mseg* m : {&mseg[c], &msegGen[c]}) {
+            if (k >= a.size()) break;
+            const int cnt = clampi((int)a[k++], 0, MSEG_MAX);
+            if (cnt < 2 || k + 3 * (size_t)cnt > a.size()) break;
+            m->n = cnt;
+            for (int i = 0; i < cnt; ++i) { m->p[i].x = (float)a[k]; m->p[i].y = (float)a[k + 1]; m->p[i].c = (float)a[k + 2]; k += 3; }
+        }
     hist.clear(); fut.clear();
     return true;
 }
@@ -394,15 +470,17 @@ void Scheduler::playStep(long long t, double atAbs, const HostInfo& h) {
     shownPos = ctx.pos;
     lastPlayedT = t;
     ++playedSteps;
-    if (pat.P.ccnum >= 0) {          // CC curve: 8 values per step, notes or not, sent when the value changes
-        const int len = std::max(1, pat.laneLen(L_CC)), dv = std::max(1, pat.div[L_CC]);
-        const double span = (double)len * dv, pos = (double)ctx.pos[L_CC] * dv + (double)(t % dv);
-        const Mseg& m = pat.hasGen ? pat.msegGen : pat.mseg;
+    for (int c = 0; c < pat.ccTracks && c < NCC; ++c) {   // CC curves: 8 values per step, notes or not, when the value changes
+        const int num = pat.P.ccnum[c], l = L_CC + c;
+        if (num < 0) continue;
+        const int len = std::max(1, pat.laneLen(l)), dv = std::max(1, pat.div[l]);
+        const double span = (double)len * dv, pos = (double)ctx.pos[l] * dv + (double)(t % dv);
+        const Mseg& m = pat.hasGen ? pat.msegGen[c] : pat.mseg[c];
         for (int j = 0; j < CC_PER_STEP; ++j) {
             const int v = std::clamp((int)std::lround(m.value((pos + (double)j / CC_PER_STEP) / span)), 0, 127);
-            if (v != lastCCValue || pat.P.ccnum != lastCCNum) {
-                pend.push_back({atAbs + ss * j / CC_PER_STEP, pat.P.ccnum, v, nextId++, true});
-                lastCCValue = v; lastCCNum = pat.P.ccnum;
+            if (v != lastCCValue[c] || num != lastCCNum[c]) {
+                pend.push_back({atAbs + ss * j / CC_PER_STEP, num, v, nextId++, true});
+                lastCCValue[c] = v; lastCCNum[c] = num;
             }
         }
     }
@@ -443,7 +521,7 @@ void Scheduler::playStep(long long t, double atAbs, const HostInfo& h) {
 void Scheduler::startRun(double atAbs, const HostInfo& h) {
     running = true;
     ctx = Ctx();
-    lastCCValue = -1;
+    lastCCValue.fill(-1);
     if (h.playing && h.ppqValid) {
         double spp = sr * 60.0 / (h.bpm > 0 ? h.bpm : 120);
         double ppqAt = h.ppq + (atAbs - absStart) / spp, stepPpq = RATE_TICKS[pat.P.rate] / 480.0;

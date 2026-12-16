@@ -42,8 +42,12 @@ target_compile_definitions(SEQ_PIG PUBLIC
     JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0)
 
+# Factory presets: every .seqp file in FactoryPresets/ is built into the plugin and installed on first run
+file(GLOB SEQP_FACTORY_PRESETS CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/FactoryPresets/*.seqp")
+juce_add_binary_data(SEQP_Presets SOURCES ${SEQP_FACTORY_PRESETS})
+
 target_link_libraries(SEQ_PIG
-    PRIVATE juce::juce_audio_processors
+    PRIVATE juce::juce_audio_processors SEQP_Presets
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags)
 
 # Engine unit tests (no JUCE needed): cmake --build build --target engine_tests && ./build/engine_tests

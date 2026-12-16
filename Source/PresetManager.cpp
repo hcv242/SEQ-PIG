@@ -1,10 +1,9 @@
 #include "PresetManager.h"
 #include "PluginProcessor.h"
-#include "FactoryPresets.h"
-#include "Basslines.h"
+#include <BinaryData.h>
 
 static const char* kTag = "SEQPIGPRESET";
-static const char* kExt = ".seqpig";
+static const char* kExt = ".seqp";
 
 juce::File PresetManager::folder()
 {
@@ -93,7 +92,7 @@ bool PresetManager::save (const juce::String& rawName, const juce::StringArray& 
 
 void PresetManager::installFactoryPresets()
 {
-    auto marker = folder().getChildFile (".factory-presets-v11");   // new version: (re)write the factory presets
+    auto marker = folder().getChildFile (".factory-presets-v12");   // new version: (re)write the factory presets
     if (marker.existsAsFile()) return;
     rescan();
 
@@ -106,84 +105,30 @@ void PresetManager::installFactoryPresets()
             if (p.favorite) favourites.add (p.name);
             p.file.deleteFile();
         }
-    rescan();
+    // Presets used to be ".seqpig" files: the factory ones are replaced below, your own get the new extension.
+    for (const auto& f : folder().findChildFiles (juce::File::findFiles, false, "*.seqpig"))
+    {
+        auto xml = juce::XmlDocument::parse (f);
+        if (xml != nullptr && xml->getStringAttribute ("tags").contains ("factory"))
+        {
+            if (xml->getBoolAttribute ("favorite")) favourites.add (xml->getStringAttribute ("name"));
+            f.deleteFile();
+        }
+        else f.moveFileTo (f.withFileExtension ("seqp").getNonexistentSibling());
+    }
 
-    SeqPigProcessor tmp;   // build each preset in a scratch instance, never in the playing one
-    auto set = [&tmp] (const char* id, float plainValue)
+    // The factory presets are the .seqp files in the FactoryPresets folder of the source, built into the plugin.
+    for (int i = 0; i < BinaryData::namedResourceListSize; ++i)
     {
-        if (auto* prm = tmp.apvts.getParameter (id))
-            prm->setValueNotifyingHost (prm->convertTo0to1 (plainValue));
-    };
-    for (const auto& fp : FACTORY_PRESETS)
-    {
-        int scaleIdx = 0;
-        for (size_t i = 0; i < seqpig::SCALES.size(); ++i)
-            if (juce::String (seqpig::SCALES[i].name) == fp.scale) scaleIdx = (int) i;
-        set ("mode", 0); set ("playmode", 0); set ("rate", 4); set ("dir", 0); set ("len", 16);   // playmode 0 = Poly
-        set ("swing", 50); set ("velpct", (float) fp.velpct); set ("reset", 0); set ("transpose", 0);
-        set ("snap", 1); set ("scale", (float) scaleIdx); set ("autoregen", 0); set ("ccnum", 0);
-        {
-            auto& pt = tmp.pattern;
-            pt.initLanes();
-            const std::pair<int, const std::array<int, 16>*> lanes[] { { seqpig::L_ON, &fp.on }, { seqpig::L_PITCH, &fp.pitch },
-                { seqpig::L_OCT, &fp.oct }, { seqpig::L_VEL, &fp.vel }, { seqpig::L_PROB, &fp.prob }, { seqpig::L_GATE, &fp.gate } };
-            for (const auto& [lane, values] : lanes)
-                for (int i = 0; i < 16; ++i)   // built-in presets are 16 steps
-                    pt.setStep (lane, i, (*values)[(size_t) i]);
-        }
-        writePreset (fp.name, parseTags (fp.tags), favourites.contains (fp.name), tmp.makeStateXml (false));
-    }
-    for (const auto& gp : GENERATIVE_PRESETS)
-    {
-        int scaleIdx = 0;
-        for (size_t i = 0; i < seqpig::SCALES.size(); ++i)
-            if (juce::String (seqpig::SCALES[i].name) == gp.scale) scaleIdx = (int) i;
-        set ("mode", 0); set ("playmode", (float) gp.playmode); set ("rate", (float) gp.rate); set ("dir", (float) gp.dir);
-        set ("len", 16); set ("swing", (float) gp.swing); set ("velpct", (float) gp.velpct); set ("reset", 0);
-        set ("transpose", 0); set ("snap", 1); set ("scale", (float) scaleIdx); set ("autoregen", (float) gp.autoregen);
-        set ("ccnum", 0);
-        {
-            auto& pt = tmp.pattern;
-            pt.initLanes();
-            const std::pair<int, const std::array<int, 16>*> lanes[] { { seqpig::L_ON, &gp.on }, { seqpig::L_PITCH, &gp.pitch },
-                { seqpig::L_OCT, &gp.oct }, { seqpig::L_VEL, &gp.vel }, { seqpig::L_PROB, &gp.prob }, { seqpig::L_GATE, &gp.gate } };
-            for (const auto& [lane, values] : lanes)
-                for (int i = 0; i < 16; ++i)   // built-in presets are 16 steps
-                    pt.setStep (lane, i, (*values)[(size_t) i]);
-            for (int l = 0; l < seqpig::NL; ++l)
-            {
-                pt.amt[(size_t) l]  = gp.amt[(size_t) l];
-                pt.div[(size_t) l]  = gp.div[(size_t) l];
-                pt.llen[(size_t) l] = gp.llen[(size_t) l];
-            }
-            for (int i = 0; i < 16; ++i) pt.lock[(size_t) i] = gp.lock[(size_t) i];
-            pt.P.autoregen = gp.autoregen;
-        }
-        writePreset (gp.name, parseTags (gp.tags), favourites.contains (gp.name), tmp.makeStateXml (false));
-    }
-    // Basslines from MIDI: Poly play mode (slides = overlapping notes), Chromatic with Snap off (notes exactly as written),
-    // 16 or 32 steps, no randomness.
-    for (const auto& bl : BASSLINE_PRESETS)
-    {
-        set ("mode", 0); set ("playmode", 0); set ("rate", 4); set ("dir", 0); set ("len", (float) bl.length);
-        set ("swing", 50); set ("velpct", 100); set ("reset", 0); set ("transpose", 0); set ("snap", 0);
-        set ("scale", 0); set ("autoregen", 0); set ("ccnum", 0);
-        {
-            auto& pt = tmp.pattern;
-            pt.initLanes();
-            for (int i = 0; i < seqpig::NSTEPS && i < 32; ++i)
-            {
-                pt.setStep (seqpig::L_ON, i, bl.on[(size_t) i]);
-                pt.setStep (seqpig::L_PITCH, i, bl.pitch[(size_t) i]);
-                pt.setStep (seqpig::L_OCT, i, (int) bl.oct3[(size_t) i] - 3);
-                pt.setStep (seqpig::L_VEL, i, juce::jmax (1, (int) bl.vel[(size_t) i]));
-                pt.setStep (seqpig::L_PROB, i, 100);
-                pt.setStep (seqpig::L_GATE, i, bl.gate[(size_t) i]);
-            }
-            for (int l = 0; l < seqpig::NL; ++l) { pt.amt[(size_t) l] = 0; pt.div[(size_t) l] = 1; pt.llen[(size_t) l] = bl.length; }
-            pt.P.autoregen = 0;
-        }
-        writePreset (bl.name, parseTags (bl.tags), favourites.contains (bl.name), tmp.makeStateXml (false));
+        const juce::String fileName (BinaryData::originalFilenames[i]);
+        if (! fileName.endsWithIgnoreCase (".seqp")) continue;
+        int size = 0;
+        const char* data = BinaryData::getNamedResource (BinaryData::namedResourceList[i], size);
+        if (data == nullptr || size <= 0) continue;
+        auto xml = juce::parseXML (juce::String::fromUTF8 (data, size));
+        if (xml == nullptr) continue;
+        if (favourites.contains (xml->getStringAttribute ("name"))) xml->setAttribute ("favorite", 1);
+        xml->writeTo (folder().getChildFile (juce::File::createLegalFileName (fileName)));
     }
     rescan();
     marker.replaceWithText ("Factory presets were installed. Delete this file to install them again.\n");

@@ -27,13 +27,19 @@ public:
 private:
     SeqPigProcessor& proc;
     // Display order of the tracks (the engine/state order stays On, Pitch, Oct, Vel, Prob, Gate).
-    static constexpr std::array<int, seqpig::NL> ROW_LANE { seqpig::L_ON, seqpig::L_PITCH, seqpig::L_GATE,
-                                                            seqpig::L_OCT, seqpig::L_VEL, seqpig::L_PROB, seqpig::L_CC };
-    static int laneAtRow (int row) { return ROW_LANE[(size_t) row]; }
-    static int rowOf (int lane) { for (int r = 0; r < seqpig::NL; ++r) if (ROW_LANE[(size_t) r] == lane) return r; return lane; }
+    // The CC tracks follow, one row each (1 to 4 of them).
+    static constexpr std::array<int, 6> ROW_LANE { seqpig::L_ON, seqpig::L_PITCH, seqpig::L_GATE,
+                                                   seqpig::L_OCT, seqpig::L_VEL, seqpig::L_PROB };
+    int ccShown = 1;                                    // CC tracks shown (the editor sets it, the window grows with it)
+    int numRows() const { return 6 + ccShown; }
+    bool shown (int lane) const { return ! seqpig::isCC (lane) || lane - seqpig::L_CC < ccShown; }
+    static int laneAtRow (int row) { return row < 6 ? ROW_LANE[(size_t) row] : seqpig::L_CC + row - 6; }
+    static int rowOf (int lane) { if (seqpig::isCC (lane)) return 6 + lane - seqpig::L_CC;
+                                  for (int r = 0; r < 6; ++r) if (ROW_LANE[(size_t) r] == lane) return r; return lane; }
+    int laneAtY (float y) const { return laneAtRow (juce::jlimit (0, numRows() - 1, (int) ((y - HH) / rowH()))); }
     // top of the label-column boxes in a row: 22 high, sitting a little below centre to leave room for a caption
     static float boxTop (float rowY, float rh) { return rowY + rh / 2 - 10; }
-    float rowH() const { return ((float) getHeight() - HH) / (float) seqpig::NL; }
+    float rowH() const { return ((float) getHeight() - HH) / (float) numRows(); }
     static constexpr int COLS = 16;                     // steps shown at once; two pages for 32 steps
     int page = 0;                                       // 0 = steps 1-16, 1 = steps 17-32
     int hoverLane = -1, hoverStep = -1;                 // step under the mouse (its value is shown)
@@ -47,14 +53,23 @@ private:
     int msegIdx = -1, hoverPoint = -1; float startCurve = 0;
     float curveX (double x, int n) const;
     float curveY (double v, float rowY, float rh) const;
-    void drawCurve (juce::Graphics&, const seqpig::Pattern&, float y, float rh, float cw, int n) const;
-    int curvePointAt (float x, float y) const;                              // locks the pattern
-    int curvePointIn (const seqpig::Pattern&, float x, float y) const;      // caller holds the lock
-    float curvePos (const seqpig::Pattern&, float x) const;                 // mouse x -> 0..1 along the curve
-    float curveVal (float y) const;                                          // mouse y -> 0..127
-    int ccIndex() const;                 // 0 = Off, 1.. = CC 0..127
-    void setCCIndex (int index);
-    void showCCMenu();
+    void drawCurve (juce::Graphics&, const seqpig::Pattern&, int lane, float y, float rh, float cw, int n) const;
+    int curvePointAt (int lane, float x, float y) const;                              // locks the pattern
+    int curvePointIn (const seqpig::Pattern&, int lane, float x, float y) const;      // caller holds the lock
+    float curvePos (const seqpig::Pattern&, int lane, float x) const;                 // mouse x -> 0..1 along the curve
+    float curveVal (int lane, float y) const;                                          // mouse y -> 0..127
+    int ccIndex (int cc) const;          // 0 = Off, 1.. = CC 0..127
+    void setCCIndex (int cc, int index);
+    void showCCMenu (int cc);
+    void showShapeMenu (int cc, juce::Point<float> at);   // ready-made curves, Invert, Reverse, add/remove track
+    void addCCTrack();
+    void removeCCTrack (int cc);
+    juce::Rectangle<float> plusBox (int lane) const;     // "+" (last CC track) and "-" (any CC track when there are 2+)
+    juce::Rectangle<float> minusBox (int lane) const;
+public:
+    std::function<void()> onCCTracksChanged;             // the editor resizes the window
+    void setCCShown (int n) { ccShown = juce::jlimit (1, seqpig::NCC, n); hoverLane = hoverStep = hoverPoint = -1; repaint(); }
+private:
     void showLaneMenu (int lane, bool divider);
     Drag drag = Drag::None;
     int dragLane = 0, paintVal = 0, startVal = 0;
@@ -211,8 +226,9 @@ private:
     SeqPigProcessor& proc;
     CompactLook look;
     static constexpr int baseW = 800;
-    const int gridH = juce::roundToInt (GridComponent::HH + seqpig::NL * stepRowH);
-    const int baseH = gridH + 9;
+    int gridH = 0, baseH = 0;           // grow with the number of CC tracks
+    int ccLayout = 0;
+    void relayout();                    // sizes the grid and the window for the CC tracks shown
     static constexpr float uiScale = 1.5f;
     juce::Component content;   // holds both pages; scaled by uiScale
     juce::Component seqPage;   // grid + sequencer controls + preset browser

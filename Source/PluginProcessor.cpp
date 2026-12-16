@@ -50,7 +50,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout SeqPigProcessor::createLayou
     p.push_back (std::make_unique<AudioParameterBool> (ParameterID { "snap", 1 }, "Snap to Scale", true));
     p.push_back (std::make_unique<AudioParameterChoice> (ParameterID { "scale", 1 }, "Scale", scaleNames, 0));
     p.push_back (std::make_unique<AudioParameterChoice> (ParameterID { "autoregen", 1 }, "Auto Regen", toArray (REGEN_NAMES), 0));
-    p.push_back (std::make_unique<AudioParameterChoice> (ParameterID { "ccnum", 1 }, "CC Number", ccNumberNames(), 0));
+    for (int c = 0; c < seqpig::NCC; ++c)                        // one CC number per CC track; tracks 2-4 start on 71, 1, 10
+        p.push_back (std::make_unique<AudioParameterChoice> (ParameterID { ccParamId (c), 1 },
+            c == 0 ? juce::String ("CC Number") : "CC " + juce::String (c + 1) + " Number", ccNumberNames(), c == 0 ? 0 : (int) std::array<int, 4> {{0, 72, 2, 11}}[(size_t) c]));
     return { p.begin(), p.end() };
 }
 
@@ -87,7 +89,7 @@ void SeqPigProcessor::readParams()
     P.transpose  = (int) get ("transpose");
     P.snap       = get ("snap") > 0.5f;
     P.scale      = (int) get ("scale");
-    P.ccnum      = (int) get ("ccnum") - 1;     // choice 0 = Off
+    for (int c = 0; c < seqpig::NCC; ++c) P.ccnum[(size_t) c] = (int) get (ccParamId (c).toRawUTF8()) - 1;   // choice 0 = Off
     P.autoregen  = (int) get ("autoregen");
 }
 
@@ -188,7 +190,8 @@ std::unique_ptr<juce::XmlElement> SeqPigProcessor::makeStateXml (bool withPreset
     juce::String pat;
     {
         const juce::SpinLock::ScopedLockType l (patternLock);
-        for (double v : pattern.getState()) pat << juce::String ((int) v) << " ";
+        for (double v : pattern.getState())   // whole numbers as they are, curve positions/bends with 4 decimals
+            pat << (v == std::floor (v) ? juce::String ((int) v) : juce::String (v, 4).trimCharactersAtEnd ("0")) << " ";
     }
     state.setProperty ("pattern", pat.trim(), nullptr);
     state.removeProperty ("presetName", nullptr);

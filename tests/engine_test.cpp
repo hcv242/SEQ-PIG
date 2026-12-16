@@ -100,6 +100,29 @@ int main() {
         CHECK(o.size() >= 1 && o[0].vel == 60, "Vel blend 50%: (100 + 20) / 2 = 60");
         CHECK(o.size() == 3 && o[2].note == 63, "Prob 0% step is skipped");
     }
+    { // 6b. several CC tracks, shapes
+        Run run; plain(run.pat); run.pat.ccTracks = 2; run.pat.P.ccnum = {{74, 71, -1, -1}};
+        run.pat.base[L_ON].fill(0); run.pat.gen = run.pat.base;
+        run.go((long long)(STEP * 16), {{0, {60, 100}}}, stopped);
+        int c74 = 0, c71 = 0, other = 0; for (auto& x : run.out) { if (x.cc && x.note == 74) ++c74; else if (x.cc && x.note == 71) ++c71; else ++other; }
+        CHECK(c74 > 50 && c71 > 50 && other == 0, "2 CC tracks: both curves are sent, each on its own controller");
+        Run three; plain(three.pat); three.pat.ccTracks = 1; three.pat.P.ccnum = {{74, 71, 20, 21}};
+        three.go((long long)(STEP * 8), {{0, {60, 100}}}, stopped);
+        bool onlyFirst = true; for (auto& x : three.out) if (x.cc && x.note != 74) onlyFirst = false;
+        CHECK(onlyFirst, "CC tracks that aren't shown send nothing");
+        Pattern sh; bool shapesOk = true;
+        for (int k = 0; k < (int)SHAPE_NAMES.size(); ++k) {
+            sh.setShape(0, k); const auto& m = sh.mseg[0];
+            shapesOk &= m.n >= 2 && m.p[0].x == 0 && m.p[m.n - 1].x == 1;
+            for (int i = 1; i < m.n; ++i) shapesOk &= m.p[i].x >= m.p[i - 1].x;
+        }
+        CHECK(shapesOk, "every ready-made shape starts at 0, ends at 1, points in order");
+        sh.setShape(0, 1); CHECK(sh.mseg[0].value(0.25) < 33 && sh.mseg[0].value(0.75) > 94, "shape: ramp up");
+        Mseg inv = sh.mseg[0]; inv.invert(); CHECK(std::abs(inv.value(0.25) - (127 - sh.mseg[0].value(0.25))) < 0.01, "invert");
+        sh.setShape(0, 6); Mseg rev = sh.mseg[0]; rev.reverse(); CHECK(std::abs(rev.value(0.2) - sh.mseg[0].value(0.8)) < 0.5, "reverse keeps the bends");
+        sh.setShape(0, 1); const Mseg ramp = sh.mseg[0]; sh.setShape(0, 3); CHECK(!(sh.mseg[0] == ramp), "shape changes the curve"); sh.undo(); CHECK(sh.mseg[0] == ramp && sh.msegGen[0] == ramp, "Undo after a shape brings the previous curve back");
+        Pattern cl; cl.ccTracks = 3; cl.clearPattern(); CHECK(cl.ccTracks == 3, "Clear keeps the CC tracks you added");
+    }
     { // 7. state round trip
         Pattern a; a.rng.seed(5); a.regen(); a.amt[2] = 77; a.llen[5] = 12; a.lock[3] = 1; a.P.autoregen = 4;
         auto s = a.getState(); Pattern b; bool ok = b.setState(s);
@@ -122,20 +145,20 @@ int main() {
         Mseg ins = m; int k = ins.insert(0.25f, 100); CHECK(k == 1 && ins.n == 4 && std::abs(ins.value(0.25) - 100) < 0.01, "curve: insert a point");
         ins.remove(k); CHECK(ins == m, "curve: remove the point again");
 
-        Run run; plain(run.pat); run.pat.P.ccnum = 74; run.pat.base[L_ON].fill(0); run.pat.gen = run.pat.base;   // no notes
-        run.pat.mseg.n = 2; run.pat.mseg.p[0] = {0, 0, 0}; run.pat.mseg.p[1] = {1, 127, 0}; run.pat.msegGen = run.pat.mseg;   // a ramp
+        Run run; plain(run.pat); run.pat.P.ccnum[0] = 74; run.pat.base[L_ON].fill(0); run.pat.gen = run.pat.base;   // no notes
+        run.pat.mseg[0].n = 2; run.pat.mseg[0].p[0] = {0, 0, 0}; run.pat.mseg[0].p[1] = {1, 127, 0}; run.pat.msegGen[0] = run.pat.mseg[0];   // a ramp
         run.go((long long)(STEP * 16), {{0, {60, 100}}}, stopped);
         std::vector<int> vals; bool onlyCC = true, num = true, rising = true;
         for (auto& x : run.out) { if (!x.cc) onlyCC = false; else { if (x.note != 74) num = false; if (!vals.empty() && x.vel <= vals.back()) rising = false; vals.push_back(x.vel); } }
         CHECK(onlyCC && num, "CC curve: CC 74 is sent even when every note is off");
         CHECK(vals.size() >= 100 && rising && vals.front() == 0 && vals.back() >= 120, ("CC curve: a smooth rising ramp, " + std::to_string(vals.size()) + " values").c_str());
-        Run off; plain(off.pat); off.pat.P.ccnum = -1; off.go((long long)(STEP * 8), {{0, {60, 100}}}, stopped);
+        Run off; plain(off.pat); off.pat.P.ccnum[0] = -1; off.go((long long)(STEP * 8), {{0, {60, 100}}}, stopped);
         bool anyCC = false; for (auto& x : off.out) if (x.cc) anyCC = true;
         CHECK(!anyCC, "CC curve: nothing is sent while the CC number is Off");
-        Pattern sp; sp.mseg.insert(0.3f, 90); sp.mseg.p[0].c = -0.4f; sp.msegGen = sp.mseg; Pattern back; back.setState(sp.getState());
-        CHECK(back.mseg == sp.mseg, "CC curve: saved and loaded with the pattern");
-        Pattern u; u.amt[L_CC] = 100; const Mseg before = u.mseg; u.regenLaneWithHistory(L_CC); u.undo();
-        CHECK(u.mseg == before && u.msegGen == before, "CC curve: Undo after Regen brings the curve back");
+        Pattern sp; sp.mseg[0].insert(0.3f, 90); sp.mseg[0].p[0].c = -0.4f; sp.msegGen[0] = sp.mseg[0]; sp.ccTracks = 3; sp.mseg[2].insert(0.6f, 10); Pattern back; back.setState(sp.getState());
+        CHECK(back.mseg[0] == sp.mseg[0] && back.mseg[2] == sp.mseg[2] && back.ccTracks == 3, "CC curve: saved and loaded with the pattern");
+        Pattern u; u.amt[L_CC] = 100; const Mseg before = u.mseg[0]; u.regenLaneWithHistory(L_CC); u.undo();
+        CHECK(u.mseg[0] == before && u.msegGen[0] == before, "CC curve: Undo after Regen brings the curve back");
     }
     { // 7. state round trip
         Pattern a; a.rng.seed(5); a.regen(); a.amt[2] = 77; a.llen[5] = 12; a.lock[3] = 1; a.P.autoregen = 4;

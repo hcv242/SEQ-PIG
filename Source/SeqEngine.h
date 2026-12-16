@@ -16,8 +16,10 @@
 namespace seqpig {
 
 constexpr int NSTEPS = 32;   // max steps per track; new patterns use 16 (Len / LENGTH)
-constexpr int NL = 7;
-enum Lane { L_ON = 0, L_PITCH, L_OCT, L_VEL, L_PROB, L_GATE, L_CC };
+constexpr int NCC = 4;                    // CC curve tracks (1 to 4 are shown)
+constexpr int NL = 6 + NCC;
+enum Lane { L_ON = 0, L_PITCH, L_OCT, L_VEL, L_PROB, L_GATE, L_CC, L_CC2, L_CC3, L_CC4 };
+inline bool isCC(int l) { return l >= L_CC && l < L_CC + NCC; }
 
 struct LaneInfo { const char* name; int min, max, def, amt; float r, g, b; };
 extern const std::array<LaneInfo, NL> LANES;
@@ -49,7 +51,7 @@ struct Params {
     int len = 16;        // master length (caps every lane)
     int resetsteps = 0;
     int autoregen = 0;   // index into REGEN_TICKS
-    int ccnum = -1;      // CC track's controller number, -1 = off
+    std::array<int, NCC> ccnum{{-1, -1, -1, -1}};   // each CC track's controller number, -1 = off
 };
 
 // Per-run playback context (positions for random directions, arp counter)
@@ -78,6 +80,7 @@ struct StepEvent {
 struct MsegPoint { float x = 0, y = 0, c = 0; };
 constexpr int MSEG_MAX = 32;
 constexpr int CC_PER_STEP = 8;          // CC curve resolution: values sent per step
+extern const std::vector<const char*> SHAPE_NAMES;   // ready-made curves for the CC tracks
 struct Mseg {
     std::array<MsegPoint, MSEG_MAX> p{};
     int n = 0;
@@ -87,6 +90,8 @@ struct Mseg {
     void remove(int i);                          // not the first or last point
     void rotate(double shift);                   // move the curve right by shift (fraction of the loop), wrapping
     bool operator==(const Mseg& o) const;
+    void invert();                               // upside down
+    void reverse();                              // back to front
 };
 
 class Pattern {
@@ -97,7 +102,12 @@ public:
     std::array<int, NL> amt{}, div{}, llen{};
     std::array<int, NSTEPS> lock{};
     bool hasGen = false;
-    Mseg mseg, msegGen;                          // CC curve as drawn, and as played (after Regen)
+    std::array<Mseg, NCC> mseg, msegGen;         // each CC track's curve as drawn, and as played (after Regen)
+    int ccTracks = 1;                            // how many CC tracks are used (1..NCC)
+    void setShape(int cc, int shape);            // a ready-made curve (see SHAPE_NAMES), with Undo
+    void flipCurve(int cc, bool reverse);        // Invert (upside down) or Reverse (back to front), with Undo
+    bool addCCTrack();                           // shows one more CC track, starting from the defaults
+    bool removeCCTrack(int cc);                  // the tracks below it move up
 
     // editing
     int eff(int l, int i) const { return hasGen ? gen[l][i] : base[l][i]; }
@@ -130,7 +140,7 @@ public:
     int pickDegree();
     void pushHist();                       // remember the pattern for Undo
 private:
-    struct Snap { decltype(base) b, g; bool h; Mseg m, mg; };
+    struct Snap { decltype(base) b, g; bool h; std::array<Mseg, NCC> m, mg; };
     std::vector<Snap> hist, fut;
     std::vector<int> arpNotes(const std::vector<int>& held);
 };
@@ -167,7 +177,7 @@ private:
     long long freeT = 0; double nextFreeAbs = 0;
     std::array<int, NL> shownPos{};
     struct Pend { double at; int note; int vel; long long id; bool cc = false; };
-    int lastCCValue = -1, lastCCNum = -1;  // only send the CC when it changes
+    std::array<int, NCC> lastCCValue{{-1, -1, -1, -1}}, lastCCNum{{-1, -1, -1, -1}};  // only send a CC when it changes
     std::vector<Pend> pend;
     long long nextId = 1;
     std::array<int, 128> sounding{};       // how many note-ons are active per pitch

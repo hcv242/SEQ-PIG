@@ -51,7 +51,8 @@ static juce::String laneAbout (int l)
         case L_OCT:   return "Oct: moves each step's note up or down by whole octaves (-3 to +3).";
         case L_VEL:   return "Vel: the velocity of each step's note (1-127). Vel% on the right mixes it with the velocity you play.";
         case L_PROB:  return "Prob: the chance (0-100%) that each step plays. 100% = always, 50% = half of the time.";
-        case L_CC:    return "CC: a curve you draw (MSEG), sent as smooth MIDI CC (0-127) while it plays, whether notes play or not.";
+        case L_CC: case L_CC2: case L_CC3: case L_CC4:
+                      return "CC: a curve you draw (MSEG), sent as smooth MIDI CC (0-127) while it plays, whether notes play or not. Right-click the curve for ready-made shapes; + under the name adds another CC track (up to 4).";
         default:      return {};
     }
 }
@@ -78,7 +79,7 @@ static juce::String stepValueText (int l, int v)
         case L_OCT:   return (v > 0 ? "+" : "") + juce::String (v) + " octave" + (std::abs (v) == 1 ? "" : "s");
         case L_VEL:   return "velocity " + juce::String (v);
         case L_PROB:  return juce::String (v) + "% chance to play";
-        case L_CC:    return "CC value " + juce::String (v);
+        case L_CC: case L_CC2: case L_CC3: case L_CC4: return "CC value " + juce::String (v);
         default:      return juce::String (v);
     }
 }
@@ -87,10 +88,11 @@ static juce::String stepValueText (int l, int v)
 float GridComponent::curveX (double x, int n) const { return LW + (float) (x * n - page * COLS) * cellW(); }
 float GridComponent::curveY (double v, float rowY, float rh) const { return rowY + rh - 2 - (float) (v / 127.0) * (rh - 5); }
 
-void GridComponent::drawCurve (juce::Graphics& g, const Pattern& snap, float y, float rh, float cw, int n) const
+void GridComponent::drawCurve (juce::Graphics& g, const Pattern& snap, int lane, float y, float rh, float cw, int n) const
 {
-    const Mseg& drawn = snap.mseg;
-    const Mseg& played = snap.hasGen ? snap.msegGen : snap.mseg;
+    const int c = lane - L_CC;
+    const Mseg& drawn = snap.mseg[(size_t) c];
+    const Mseg& played = snap.hasGen ? snap.msegGen[(size_t) c] : snap.mseg[(size_t) c];
     const float xa = LW, xb = juce::jmin (LW + (float) COLS * cw, curveX (1.0, n));
     if (xb <= xa) return;
     juce::Graphics::ScopedSaveState ss (g);
@@ -105,8 +107,8 @@ void GridComponent::drawCurve (juce::Graphics& g, const Pattern& snap, float y, 
         else { line.lineTo (px, py); fill.lineTo (px, py); }
     }
     fill.lineTo (xb, y + rh - 2); fill.closeSubPath();
-    g.setColour (laneColour (L_CC, 0.28f)); g.fillPath (fill);
-    g.setColour (laneColour (L_CC, 0.95f)); g.strokePath (line, juce::PathStrokeType (2.0f));
+    g.setColour (laneColour (lane, 0.28f)); g.fillPath (fill);
+    g.setColour (laneColour (lane, 0.95f)); g.strokePath (line, juce::PathStrokeType (2.0f));
     if (! (played == drawn))   // after Regen: the drawn curve as a thin line
     {
         juce::Path d; first = true;
@@ -122,9 +124,9 @@ void GridComponent::drawCurve (juce::Graphics& g, const Pattern& snap, float y, 
     {
         const float px = curveX (drawn.p[(size_t) i].x, n), py = curveY (drawn.p[(size_t) i].y, y, rh);
         if (px < xa - 4 || px > xb + 4) continue;
-        const bool active = (drag == Drag::MsegPoint && i == msegIdx) || i == hoverPoint;
+        const bool active = ((drag == Drag::MsegPoint && i == msegIdx && dragLane == lane) || (i == hoverPoint && hoverLane == lane));
         g.setColour (juce::Colour (0xff1c1d21)); g.fillEllipse (px - 4.5f, py - 4.5f, 9, 9);
-        g.setColour (active ? juce::Colours::white : laneColour (L_CC)); g.drawEllipse (px - 3.5f, py - 3.5f, 7, 7, 2.0f);
+        g.setColour (active ? juce::Colours::white : laneColour (lane)); g.drawEllipse (px - 3.5f, py - 3.5f, 7, 7, 2.0f);
         if (active)
         {
             const auto t = juce::String (juce::roundToInt (drawn.p[(size_t) i].y));
@@ -136,46 +138,49 @@ void GridComponent::drawCurve (juce::Graphics& g, const Pattern& snap, float y, 
     }
 }
 
-int GridComponent::curvePointIn (const Pattern& snap, float x, float y) const
+int GridComponent::curvePointIn (const Pattern& snap, int lane, float x, float y) const
 {
-    const float rowY = HH + (float) rowOf (L_CC) * rowH();
-    const int n = snap.laneLen (L_CC);
+    const float rowY = HH + (float) rowOf (lane) * rowH();
+    const int n = snap.laneLen (lane);
+    const Mseg& m = snap.mseg[(size_t) (lane - L_CC)];
     int best = -1; float bd = 8.0f;
-    for (int i = 0; i < snap.mseg.n; ++i)
+    for (int i = 0; i < m.n; ++i)
     {
-        const float d = juce::Point<float> (curveX (snap.mseg.p[(size_t) i].x, n), curveY (snap.mseg.p[(size_t) i].y, rowY, rowH())).getDistanceFrom ({ x, y });
+        const float d = juce::Point<float> (curveX (m.p[(size_t) i].x, n), curveY (m.p[(size_t) i].y, rowY, rowH())).getDistanceFrom ({ x, y });
         if (d < bd) { bd = d; best = i; }
     }
     return best;
 }
 
-int GridComponent::curvePointAt (float x, float y) const
+int GridComponent::curvePointAt (int lane, float x, float y) const
 {
     Pattern snap; { const juce::SpinLock::ScopedLockType lk (proc.patternLock); snap = proc.pattern; }
-    return curvePointIn (snap, x, y);
+    return curvePointIn (snap, lane, x, y);
 }
 
-float GridComponent::curvePos (const Pattern& p, float x) const
+float GridComponent::curvePos (const Pattern& p, int lane, float x) const
 {
     const double pos = page * COLS + (x - LW) / cellW();
-    return (float) juce::jlimit (0.0, 1.0, pos / juce::jmax (1, p.laneLen (L_CC)));
+    return (float) juce::jlimit (0.0, 1.0, pos / juce::jmax (1, p.laneLen (lane)));
 }
 
-float GridComponent::curveVal (float y) const
+float GridComponent::curveVal (int lane, float y) const
 {
-    const float rowY = HH + (float) rowOf (L_CC) * rowH();
+    const float rowY = HH + (float) rowOf (lane) * rowH();
     return (float) juce::jlimit (0.0, 127.0, (rowY + rowH() - 2 - y) / (rowH() - 5) * 127.0);
 }
 
 void GridComponent::mouseDoubleClick (const juce::MouseEvent& e)
 {
     const float x = e.position.x, y = e.position.y;
-    if (x < LW || y < HH || laneAtRow (juce::jlimit (0, NL - 1, (int) ((y - HH) / rowH()))) != L_CC) return;
+    const int l = laneAtY (y);
+    if (x < LW || y < HH || ! isCC (l)) return;
     {
         const juce::SpinLock::ScopedLockType lk (proc.patternLock);
         auto& p = proc.pattern;
-        const int k = curvePointIn (p, x, y);
-        if (k > 0 && k < p.mseg.n - 1) { p.mseg.remove (k); p.msegGen = p.mseg; }
+        auto& m = p.mseg[(size_t) (l - L_CC)];
+        const int k = curvePointIn (p, l, x, y);
+        if (k > 0 && k < m.n - 1) { m.remove (k); p.msegGen[(size_t) (l - L_CC)] = m; }
     }
     drag = Drag::None; hoverPoint = -1;
     repaint();
@@ -204,17 +209,21 @@ juce::String GridComponent::getTooltip()
                "in any track, so you can keep the parts you like and re-roll the rest.";
     }
 
-    const int l = laneAtRow (juce::jlimit (0, NL - 1, (int) ((y - HH) / rowH())));
+    const int l = laneAtY (y);
     const juce::String lane (LANES[(size_t) l].name);
     Pattern snap;
     { const juce::SpinLock::ScopedLockType lk (proc.patternLock); snap = proc.pattern; }
 
+    if (isCC (l) && plusBox (l).contains (x, y))
+        return "Add a CC track (up to 4). Each one sends its own curve to its own controller, with its own ROTATE, CHANCE, DIV and LENGTH.";
+    if (isCC (l) && minusBox (l).contains (x, y))
+        return "Remove this CC track. The tracks below it move up.";
     if (x < RX)
     {
-        if (l == L_CC)
+        if (isCC (l))
             return "CC number: the MIDI controller this track sends (CC off = sends nothing)."
-                   "\nClick for a list of common controllers and all 0-127. Drag up/down or scroll to step through them."
-                   "\nAlt-click resets the CC track's steps.";
+                   "\nClick for a list of common controllers and all 0-127, and to add or remove CC tracks. Drag up/down or scroll to step through them."
+                   "\nAlt-click resets this track's curve.";
         return laneAbout (l) + "\nAlt-click the name to reset this track's steps to their defaults.";
     }
     if (x < RX + RW + 0.5f)
@@ -235,10 +244,11 @@ juce::String GridComponent::getTooltip()
         return lane + " length: " + juce::String (snap.llen[(size_t) l]) + " steps. This track loops after this many steps, so tracks with "
                "different lengths drift against each other. Len on the right caps every track.\nClick for a menu, drag up/down or scroll to change.";
 
-    if (l == L_CC)
-        return "CC curve: one pass over the CC track's LENGTH (x DIV) steps, sent as smooth CC (8 values per step) to the controller in the track name."
+    if (isCC (l))
+        return "CC curve: one pass over this track's LENGTH (x DIV) steps, sent as smooth CC (8 values per step) to the controller in the track name."
                "\nClick to add a point, drag a point to move it (Shift snaps to the steps), double-click or right-click a point to delete it."
-               "\nAlt-drag a segment up/down to bend it. CHANCE + Regen move the points' heights; Undo brings them back.";
+               "\nAlt-drag a segment up/down to bend it. Right-click an empty spot for ready-made shapes (Triangle, Ramp, Sine...), Invert and Reverse."
+               "\nCHANCE + Regen move the points' heights; Undo brings them back.";
     const int i = stepAtX (x);
     juce::String t = lane + ", step " + juce::String (i + 1) + ": " + stepValueText (l, snap.eff (l, i)) + ".\n";
     if (l == L_ON) t << "Click to switch it on/off. Drag across steps to paint the same state.";
@@ -308,6 +318,7 @@ void GridComponent::paint (juce::Graphics& g)
 
     for (int l = 0; l < NL; ++l)
     {
+        if (! shown (l)) continue;
         const auto& ln = LANES[(size_t) l];
         const float y = HH + (float) rowOf (l) * rh, mid = y + rh / 2;
         const float bt = boxTop (y, rh), bc = bt + 11;   // label-column boxes: top, centre
@@ -316,12 +327,23 @@ void GridComponent::paint (juce::Graphics& g)
         // label area: name, rotate arrows, dice amount, divider, lane length
         g.setFont (juce::FontOptions (10.0f, juce::Font::bold));
         g.setColour (laneColour (l));
-        if (l == L_CC)   // name shows the controller number: "CC 74" (click/drag/scroll it to change)
+        if (isCC (l))   // name shows the controller number: "CC 74" (click/drag/scroll it to change)
         {
-            const int ci = ccIndex();
+            const int ci = ccIndex (l - L_CC);
             g.setColour (ci == 0 ? laneColour (l, 0.55f) : laneColour (l));
             g.drawFittedText (ci == 0 ? juce::String ("CC OFF") : "CC " + juce::String (ci - 1),
                               juce::Rectangle<float> (3, bt, RX - 4, 22).toNearestInt(), juce::Justification::centredLeft, 1, 0.75f);
+            auto smallButton = [&] (juce::Rectangle<float> r, bool plus)   // "+" adds a CC track, "-" removes this one
+            {
+                if (r.isEmpty()) return;
+                g.setColour (juce::Colour (0xff2a2b31)); g.fillRoundedRectangle (r, 2.0f);
+                g.setColour (laneColour (l, 0.8f));
+                const auto c = r.getCentre();
+                g.fillRect (c.x - 3, c.y - 0.75f, 6.0f, 1.5f);
+                if (plus) g.fillRect (c.x - 0.75f, c.y - 3, 1.5f, 6.0f);
+            };
+            smallButton (plusBox (l), true);
+            smallButton (minusBox (l), false);
         }
         else g.drawFittedText (juce::String (ln.name).toUpperCase(), juce::Rectangle<float> (4, bt, RX - 4, 22).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
         // captions above the boxes
@@ -375,7 +397,7 @@ void GridComponent::paint (juce::Graphics& g)
             g.setColour (juce::Colour::fromFloatRGBA (0.17f, 0.17f, 0.2f, alpha)); g.fillRect (x0 + 1, y + 2, cw - 2, rh - 3);
             g.setColour (laneColour (l, alpha));
             if (l == L_ON) { if (v > 0) { g.setColour (laneColour (l, 0.85f * alpha)); g.fillRect (x0 + 3, y + 4, cw - 6, rh - 7); } }
-            else if (l == L_CC) {}                                // the CC curve is drawn over the whole row below
+            else if (isCC (l)) {}                                // the CC curve is drawn over the whole row below
             else if (l == L_OCT)
             {
                 const float hh = (rh - 5) / 2 * (float) std::abs (v) / 3.0f;   // OCT is -3..+3
@@ -396,10 +418,10 @@ void GridComponent::paint (juce::Graphics& g)
                     drawCellValue (g, snap.P.mode == 0 ? names[juce::jlimit (0, 12, v)] : "-", x0 + 3, y + 2, cw, alpha);
                 }
             }
-            if (l != L_CC && snap.hasGen && snap.gen[(size_t) l][(size_t) i] != snap.base[(size_t) l][(size_t) i])
+            if (! isCC (l) && snap.hasGen && snap.gen[(size_t) l][(size_t) i] != snap.base[(size_t) l][(size_t) i])
             { g.setColour (juce::Colours::white.withAlpha (0.6f)); g.fillRect (x0 + cw - 4, y + 3, 2.0f, 2.0f); }
         }
-        if (l == L_CC) drawCurve (g, snap, y, rh, cw, n);
+        if (isCC (l)) drawCurve (g, snap, l, y, rh, cw, n);
         if (n > page * COLS && n <= page * COLS + COLS)      // end-of-track marker, if it's on this page
         { g.setColour (juce::Colour (0xe6999ea6)); g.fillRect (LW + (float) (n - page * COLS) * cw - 1, y + 1, 2.0f, rh - 1); }
         const int pp = pos[(size_t) l];
@@ -462,11 +484,18 @@ void GridComponent::mouseDown (const juce::MouseEvent& e)
         else for (int pg = 0; pg < 2; ++pg) if (pageTab (pg).contains (x, y)) page = pg;
         repaint(); return;
     }
-    const int l = laneAtRow (juce::jlimit (0, NL - 1, (int) ((y - HH) / rowH())));
+    const int l = laneAtY (y);
     dragLane = l;
+    if (isCC (l) && (plusBox (l).contains (x, y) || minusBox (l).contains (x, y)))
+    {
+        const bool plus = plusBox (l).contains (x, y);
+        juce::Component::SafePointer<GridComponent> safe (this);     // outside the pattern lock
+        juce::MessageManager::callAsync ([safe, plus, l] { if (safe != nullptr) { if (plus) safe->addCCTrack(); else safe->removeCCTrack (l - L_CC); } });
+        return;
+    }
     if (x < LW)
     {
-        if (x < RX && l == L_CC && ! e.mods.isAltDown()) { drag = Drag::CCNum; startY = y; startVal = ccIndex(); }
+        if (x < RX && isCC (l) && ! e.mods.isAltDown()) { drag = Drag::CCNum; startY = y; startVal = ccIndex (l - L_CC); }
         else if (x < RX) { if (e.mods.isAltDown()) p.resetLane (l); }
         else if (x < RX + RW + 0.5f) p.rotateLane (l, -1);
         else if (x < AX) p.rotateLane (l, 1);
@@ -475,22 +504,30 @@ void GridComponent::mouseDown (const juce::MouseEvent& e)
         else { drag = Drag::LaneLen; startY = y; startVal = p.llen[(size_t) l]; }
         repaint(); return;
     }
-    if (l == L_CC)   // CC curve: add / move / delete points, Alt-drag bends a segment
+    if (isCC (l))   // CC curve: add / move / delete points, Alt-drag bends a segment, right-click for shapes
     {
-        auto& m = p.mseg;
-        const int k = curvePointIn (p, x, y);
-        if (e.mods.isPopupMenu()) { if (k > 0 && k < m.n - 1) m.remove (k); p.msegGen = m; repaint(); return; }
+        const int c = l - L_CC;
+        auto& m = p.mseg[(size_t) c];
+        const int k = curvePointIn (p, l, x, y);
+        if (e.mods.isPopupMenu())
+        {
+            if (k > 0 && k < m.n - 1) { m.remove (k); p.msegGen[(size_t) c] = m; repaint(); return; }
+            juce::Component::SafePointer<GridComponent> safe (this);
+            const auto at = e.position;
+            juce::MessageManager::callAsync ([safe, c, at] { if (safe != nullptr) safe->showShapeMenu (c, at); });
+            return;
+        }
         if (e.mods.isAltDown())
         {
-            const float xx = curvePos (p, x);
+            const float xx = curvePos (p, l, x);
             int seg = 0; while (seg < m.n - 2 && m.p[(size_t) seg + 1].x <= xx) ++seg;
             drag = Drag::MsegCurve; msegIdx = seg; startY = y; startCurve = m.p[(size_t) seg].c;
             return;
         }
         int idx = k;
-        if (idx < 0) idx = m.insert (curvePos (p, x), curveVal (y));
+        if (idx < 0) idx = m.insert (curvePos (p, l, x), curveVal (l, y));
         if (idx < 0) return;
-        drag = Drag::MsegPoint; msegIdx = idx; p.msegGen = m;
+        drag = Drag::MsegPoint; msegIdx = idx; p.msegGen[(size_t) c] = m;
         repaint(); return;
     }
     const int i = stepAtX (x);
@@ -528,30 +565,32 @@ void GridComponent::mouseDrag (const juce::MouseEvent& e)
             {
                 const int v = juce::jlimit (0, 128, (int) std::lround (startVal + (startY - y) / 3));
                 juce::Component::SafePointer<GridComponent> safe (this);     // set the parameter outside the pattern lock
-                juce::MessageManager::callAsync ([safe, v] { if (safe != nullptr) safe->setCCIndex (v); });
+                juce::MessageManager::callAsync ([safe, v, l] { if (safe != nullptr) safe->setCCIndex (l - L_CC, v); });
             }
             break;
         case Drag::MsegPoint:
         {
-            auto& m = p.mseg;
+            if (! isCC (l)) break;
+            auto& m = p.mseg[(size_t) (l - L_CC)];
             if (msegIdx < 0 || msegIdx >= m.n) break;
-            float xx = curvePos (p, x);
-            const int n = juce::jmax (1, p.laneLen (L_CC));
+            float xx = curvePos (p, l, x);
+            const int n = juce::jmax (1, p.laneLen (l));
             if (e.mods.isShiftDown()) xx = std::round (xx * (float) n) / (float) n;   // Shift: snap to the steps
             if (msegIdx == 0) xx = 0;
             else if (msegIdx == m.n - 1) xx = 1;
             else xx = juce::jlimit (m.p[(size_t) msegIdx - 1].x, m.p[(size_t) msegIdx + 1].x, xx);
-            m.p[(size_t) msegIdx].x = xx; m.p[(size_t) msegIdx].y = curveVal (y);
-            p.msegGen = m;
+            m.p[(size_t) msegIdx].x = xx; m.p[(size_t) msegIdx].y = curveVal (l, y);
+            p.msegGen[(size_t) (l - L_CC)] = m;
             break;
         }
         case Drag::MsegCurve:
         {
-            auto& m = p.mseg;
+            if (! isCC (l)) break;
+            auto& m = p.mseg[(size_t) (l - L_CC)];
             if (msegIdx < 0 || msegIdx >= m.n - 1) break;
             const float sign = m.p[(size_t) msegIdx + 1].y >= m.p[(size_t) msegIdx].y ? -1.0f : 1.0f;   // drag up = bow up
             m.p[(size_t) msegIdx].c = juce::jlimit (-1.0f, 1.0f, startCurve + sign * (startY - y) / 60.0f);
-            p.msegGen = m;
+            p.msegGen[(size_t) (l - L_CC)] = m;
             break;
         }
         case Drag::Div:
@@ -591,7 +630,7 @@ void GridComponent::mouseUp (const juce::MouseEvent&)
         proc.pattern.regenLaneWithHistory (dragLane);
     }
     if (drag == Drag::Div && ! moved)     showLaneMenu (dragLane, true);
-    if (drag == Drag::CCNum && ! moved)   showCCMenu();
+    if (drag == Drag::CCNum && ! moved)   showCCMenu (dragLane - L_CC);
     if (drag == Drag::LaneLen && ! moved) showLaneMenu (dragLane, false);
     drag = Drag::None;
     repaint();
@@ -621,14 +660,14 @@ void GridComponent::showLaneMenu (int l, bool divider)
                      });
 }
 
-int GridComponent::ccIndex() const
+int GridComponent::ccIndex (int c) const
 {
-    return (int) proc.apvts.getRawParameterValue ("ccnum")->load();
+    return (int) proc.apvts.getRawParameterValue (SeqPigProcessor::ccParamId (c))->load();
 }
 
-void GridComponent::setCCIndex (int index)
+void GridComponent::setCCIndex (int c, int index)
 {
-    if (auto* prm = proc.apvts.getParameter ("ccnum"))
+    if (auto* prm = proc.apvts.getParameter (SeqPigProcessor::ccParamId (c)))
     {
         prm->beginChangeGesture();
         prm->setValueNotifyingHost (prm->convertTo0to1 ((float) juce::jlimit (0, 128, index)));
@@ -637,12 +676,69 @@ void GridComponent::setCCIndex (int index)
     repaint();
 }
 
-void GridComponent::showCCMenu()
+juce::Rectangle<float> GridComponent::plusBox (int l) const
+{
+    if (! isCC (l) || l - L_CC != ccShown - 1 || ccShown >= NCC) return {};
+    return { 4.0f, HH + (float) rowOf (l) * rowH() + rowH() - 12.0f, 11.0f, 10.0f };
+}
+
+juce::Rectangle<float> GridComponent::minusBox (int l) const
+{
+    if (! isCC (l) || ccShown <= 1) return {};
+    return { plusBox (l).isEmpty() ? 4.0f : 17.0f, HH + (float) rowOf (l) * rowH() + rowH() - 12.0f, 11.0f, 10.0f };
+}
+
+void GridComponent::addCCTrack()
+{
+    bool added;
+    { const juce::SpinLock::ScopedLockType lock (proc.patternLock); added = proc.pattern.addCCTrack(); }
+    if (added && onCCTracksChanged) onCCTracksChanged();
+}
+
+void GridComponent::removeCCTrack (int c)
+{
+    bool removed;
+    int n;
+    { const juce::SpinLock::ScopedLockType lock (proc.patternLock); removed = proc.pattern.removeCCTrack (c); n = proc.pattern.ccTracks; }
+    if (! removed) return;
+    for (int k = c; k < n; ++k) setCCIndex (k, ccIndex (k + 1));   // the CC numbers move up with their tracks
+    if (onCCTracksChanged) onCCTracksChanged();
+}
+
+void GridComponent::showShapeMenu (int c, juce::Point<float> at)
+{
+    juce::PopupMenu m;
+    m.addSectionHeader ("CC " + juce::String (c + 1) + " curve");
+    for (int k = 0; k < (int) SHAPE_NAMES.size(); ++k) m.addItem (100 + k, SHAPE_NAMES[(size_t) k]);
+    m.addSeparator();
+    m.addItem (200, "Invert (upside down)");
+    m.addItem (201, "Reverse (back to front)");
+    m.addSeparator();
+    m.addItem (300, "Add a CC track", ccShown < NCC);
+    m.addItem (301, "Remove this CC track", ccShown > 1);
+    juce::Component::SafePointer<GridComponent> safe (this);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this)
+                         .withTargetScreenArea (localAreaToGlobal (juce::Rectangle<int> ((int) at.x, (int) at.y, 1, 1))),
+                     [safe, c] (int id)
+                     {
+                         if (safe == nullptr || id <= 0) return;
+                         if (id == 300) { safe->addCCTrack(); return; }
+                         if (id == 301) { safe->removeCCTrack (c); return; }
+                         {
+                             const juce::SpinLock::ScopedLockType lock (safe->proc.patternLock);
+                             if (id >= 100 && id < 200) safe->proc.pattern.setShape (c, id - 100);
+                             else safe->proc.pattern.flipCurve (c, id == 201);
+                         }
+                         safe->repaint();
+                     });
+}
+
+void GridComponent::showCCMenu (int c)
 {
     const auto names = SeqPigProcessor::ccNumberNames();   // [0] = Off, [n + 1] = CC n
-    const int cur = ccIndex();
+    const int cur = ccIndex (c);
     juce::PopupMenu m, all;
-    m.addSectionHeader ("CC track sends this controller");
+    m.addSectionHeader ("CC track " + juce::String (c + 1) + " sends this controller");
     m.addItem (1, "Off", true, cur == 0);
     m.addSeparator();
     for (int cc : { 1, 2, 7, 10, 11, 71, 72, 73, 74, 75, 91, 93 })
@@ -655,13 +751,18 @@ void GridComponent::showCCMenu()
     }
     m.addSeparator();
     m.addSubMenu ("All controllers", all);
-    const auto r = juce::Rectangle<float> (3, boxTop (HH + (float) rowOf (L_CC) * rowH(), rowH()), RX - 5, 22).toNearestInt();
+    m.addSeparator();
+    m.addItem (2000, "Add a CC track", ccShown < NCC);
+    m.addItem (2001, "Remove this CC track", ccShown > 1);
+    const auto r = juce::Rectangle<float> (3, boxTop (HH + (float) rowOf (L_CC + c) * rowH(), rowH()), RX - 5, 22).toNearestInt();
     juce::Component::SafePointer<GridComponent> safe (this);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (localAreaToGlobal (r)),
-                     [safe] (int id)
+                     [safe, c] (int id)
                      {
                          if (safe == nullptr || id <= 0) return;
-                         safe->setCCIndex (id == 1 ? 0 : id >= 1000 ? id - 1000 + 1 : id - 2 + 1);
+                         if (id == 2000) { safe->addCCTrack(); return; }
+                         if (id == 2001) { safe->removeCCTrack (c); return; }
+                         safe->setCCIndex (c, id == 1 ? 0 : id >= 1000 ? id - 1000 + 1 : id - 2 + 1);
                      });
 }
 
@@ -670,10 +771,10 @@ void GridComponent::mouseMove (const juce::MouseEvent& e)
     int hl = -1, hs = -1;
     if (e.position.x >= LW && e.position.y >= HH)
     {
-        hl = laneAtRow (juce::jlimit (0, NL - 1, (int) ((e.position.y - HH) / rowH())));
+        hl = laneAtY (e.position.y);
         hs = stepAtX (e.position.x);
     }
-    const int hp = hl == L_CC ? curvePointAt (e.position.x, e.position.y) : -1;
+    const int hp = isCC (hl) ? curvePointAt (hl, e.position.x, e.position.y) : -1;
     if (hl != hoverLane || hs != hoverStep || hp != hoverPoint) { hoverLane = hl; hoverStep = hs; hoverPoint = hp; repaint(); }
 }
 
@@ -686,9 +787,9 @@ void GridComponent::mouseWheelMove (const juce::MouseEvent& e, const juce::Mouse
 {
     const float x = e.position.x, y = e.position.y;
     if (y < HH || x >= LW || w.deltaY == 0) return;
-    const int l = laneAtRow (juce::jlimit (0, NL - 1, (int) ((y - HH) / rowH())));
+    const int l = laneAtY (y);
     const int d = w.deltaY > 0 ? 1 : -1;
-    if (x < RX && l == L_CC) { setCCIndex (ccIndex() + d); return; }
+    if (x < RX && isCC (l)) { setCCIndex (l - L_CC, ccIndex (l - L_CC) + d); return; }
     if (x < AX) return;
     {
         const juce::SpinLock::ScopedLockType lock (proc.patternLock);
@@ -779,7 +880,6 @@ SeqPigEditor::SeqPigEditor (SeqPigProcessor& p) : AudioProcessorEditor (&p), pro
     // Laid out in base units, then drawn 1.5x larger. The preset browser sits in the free space
     // under the sequencer controls (right column), so it is always visible.
     content.addAndMakeVisible (seqPage);
-    seqPage.setBounds (0, 0, baseW, baseH);
     seqPage.addAndMakeVisible (presetPage);
     presetPage.onPresetLoaded = [this] { grid.repaint(); };
 
@@ -831,9 +931,9 @@ SeqPigEditor::SeqPigEditor (SeqPigProcessor& p) : AudioProcessorEditor (&p), pro
     applyHints();
 
     addAndMakeVisible (content);
-    content.setBounds (0, 0, baseW, baseH);
     content.setTransform (juce::AffineTransform::scale (uiScale));
-    setSize (juce::roundToInt (baseW * uiScale), juce::roundToInt (baseH * uiScale));
+    grid.onCCTracksChanged = [this] { relayout(); };
+    relayout();
     sendLookAndFeelChange();   // controls built before they were attached: rebuild them with the compact style
     startTimerHz (30);
 }
@@ -914,8 +1014,25 @@ void SeqPigEditor::resized()
     at (hintsB, A + 2, 4 + gridH - 16, 70, 15);
 }
 
+void SeqPigEditor::relayout()
+{
+    int n;
+    { const juce::SpinLock::ScopedLockType lk (proc.patternLock); n = proc.pattern.ccTracks; }
+    n = juce::jlimit (1, seqpig::NCC, n);
+    if (n == ccLayout && baseH > 0) return;
+    ccLayout = n;
+    grid.setCCShown (n);
+    gridH = juce::roundToInt (GridComponent::HH + (float) (6 + n) * stepRowH);
+    baseH = gridH + 9;
+    seqPage.setBounds (0, 0, baseW, baseH);
+    content.setBounds (0, 0, baseW, baseH);
+    setSize (juce::roundToInt (baseW * uiScale), juce::roundToInt (baseH * uiScale));
+    resized();
+}
+
 void SeqPigEditor::timerCallback()
 {
+    relayout();   // a preset, Undo or the host may change the number of CC tracks
     const int v = proc.patternVersion.load();
     if (proc.running.load() || v != lastVersion) { lastVersion = v; grid.repaint(); }
 }

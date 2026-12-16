@@ -65,6 +65,7 @@ private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 public:
     static juce::StringArray ccNumberNames();
+    static juce::String ccParamId (int c) { return c == 0 ? juce::String ("ccnum") : "ccnum" + juce::String (c + 1); }
 private:
     juce::CriticalSection nameLock;
     juce::String presetName;

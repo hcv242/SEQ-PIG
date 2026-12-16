@@ -3,7 +3,7 @@
 
 class SeqPigProcessor;
 
-// One preset file on disk (".seqpig", XML): name, tags, favourite flag and the full plugin state.
+// One preset file on disk (".seqp", XML): name, tags, favourite flag and the full plugin state.
 struct PresetInfo
 {
     juce::File file;

@@ -80,21 +80,26 @@ The preset browser is in the bottom-right corner, under the sequencer controls.
 - **Tags**: the tag menu shows only presets with that tag. **Tag** gives the selected preset the tags typed next to it, without changing its pattern.
 - **Delete** (right-click menu) moves the preset to the Trash / Recycle Bin.
 
-Preset files (`.seqpig`) are kept in `~/Library/Application Support/SEQ-P/Presets` (Mac) or `%APPDATA%\SEQ-P\Presets` (Windows), so you can back them up or share them.
+Preset files (`.seqp`) are kept in `~/Library/Application Support/SEQ-P/Presets` (Mac) or `%APPDATA%\SEQ-P\Presets` (Windows), so you can back them up or share them.
 
 ### Factory presets
 
-14 acid patterns (tags `acid` / `acid sour`) are installed into the presets folder the first time the plugin opens, tagged `factory`, `acid` / `acid sour` and `slide`. They load in **Poly** play mode: where the original pattern has a slide, the note before the slide step has a 115% gate, so it overlaps the next note and a mono/legato synth with glide slides there (and only there). A long gate into the same pitch ties the notes, like a 303.
+The factory presets are the `.seqp` files in the [`FactoryPresets`](FactoryPresets) folder of this repository (698 presets: acid patterns, generative modal and funk, and basslines from MIDI). They are built into the plugin and installed into the presets folder the first time a new version opens, tagged `factory`. Favourites are kept by name.
 
-Deleted factory presets don't come back. To reinstall them, delete the hidden `.factory-presets-v11` file in the presets folder.
+To change the factory set, put your edited `.seqp` files in `FactoryPresets` (and delete the ones you don't want), then rebuild.
+
+Deleted factory presets don't come back. To reinstall them, delete the hidden `.factory-presets-v12` file in the presets folder.
 
 ## Locking steps
 
 The top row (marked **LOCK**) holds the step numbers. Click a number to lock that step: it shows a padlock, and Regen / Auto Regen won't change it. Click again to unlock.
 
-## CC track (curve)
+## CC tracks (curves)
 
 The bottom track sends a MIDI CC as a curve you draw (MSEG). The track name shows the controller, e.g. **CC 74**: click it for a list, or drag up/down or scroll on it. **CC off** sends nothing.
+
+- **More CC tracks**: the small **+** under the name of the last CC track adds another (up to 4), each with its own controller, curve, colour and ROTATE / CHANCE / DIV / LENGTH. **−** removes a track (the ones below move up). The window grows by one row per track. Also in the CC name menu and the curve's right-click menu.
+- **Shapes**: right-click an empty spot on a curve for ready-made shapes: Triangle, Ramp up/down, Square, Pulse 25%, Sine, Exp rise/fall, S-curve, Bounce, 4 Steps, Triangle x2, Saw x2, Flat and Random, plus **Invert** (upside down) and **Reverse** (back to front). **Undo** brings the previous curve back.
 
 - The curve spans one pass of the CC track: its **LENGTH** (× **DIV**) steps. New patterns start with a triangle (0 → 127 → 0).
 - **Click** to add a point, **drag** a point to move it (**Shift** snaps it to the steps), **double-click** or **right-click** a point to delete it. **Alt-drag** a segment up/down to bend it. Up to 32 points; the first and last stay at the start and end.
@@ -126,7 +131,7 @@ Tracks can be up to 32 steps. New patterns use 16. Raise **Len** (right panel) a
 
 ### Bassline presets (from MIDI)
 
-638 basslines converted from MIDI files (tags `bassline`, the pack and folder names, and `slide`). Exact duplicates were removed (their tags were merged into the copy that was kept). Each one:
+636 basslines converted from MIDI files (tags `bassline`, the pack and folder names, and `slide`). Exact duplicates were removed (their tags were merged into the copy that was kept). Each one:
 
 - starts at the bar where the line begins and uses its first 32 steps (16 if it fits in one bar, or if its second bar repeats the first exactly);
 - keeps the notes exactly as written (Scale **Chromatic**, **Snap off**), one octave below the key in its file name: hold that key and it plays an octave lower than the MIDI file;
