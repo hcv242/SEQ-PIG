@@ -84,7 +84,7 @@ Factory preset names are scientific words (planets, moons, elements, particles, 
 The preset browser is in the bottom-right corner, under the sequencer controls.
 
 - **Save**: type a name and tags (comma separated), then press Save. Using an existing name asks before replacing it.
-- **Load**: double-click a preset. **< / >** load the previous/next one. Right-click a preset for Load, Favourite, **Rename** and Delete.
+- **Load**: double-click a preset. **< / >** load the previous/next one. Right-click a preset for Load, Favourite, **Rename**, **Show in Finder** (Explorer on Windows) and Delete.
 - **Favourites**: click the star in the list. **Favs** hides the rest. The list stays A–Z, so a starred preset stays where it is.
 - **Tags**: the tag menu shows only presets with that tag. **Tag** gives the selected preset the tags typed next to it, without changing its pattern.
 - **Delete** (right-click menu) moves the preset to the Trash / Recycle Bin.

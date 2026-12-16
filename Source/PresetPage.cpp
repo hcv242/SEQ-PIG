@@ -168,7 +168,7 @@ juce::String PresetPage::getTooltipForRow (int row)
     if (row < 0 || row >= (int) shown.size()) return {};
     const auto& p = presets.all()[(size_t) shown[(size_t) row]];
     return p.name + (p.tags.isEmpty() ? juce::String() : "  [" + p.tags.joinIntoString (", ") + "]")
-         + "\nDouble-click to load it. Click the star to make it a favourite. Right-click for Load, Favourite, Rename and Delete (moves the file to the Trash).";
+         + "\nDouble-click to load it. Click the star to make it a favourite. Right-click for Load, Favourite, Rename, Show in Finder/Explorer and Delete (moves the file to the Trash).";
 }
 
 void PresetPage::listBoxItemClicked (int row, const juce::MouseEvent& e)
@@ -182,6 +182,13 @@ void PresetPage::listBoxItemClicked (int row, const juce::MouseEvent& e)
         m.addItem (1, "Load");
         m.addItem (2, p.favorite ? "Remove from favourites" : "Add to favourites");
         m.addItem (4, "Rename...");
+       #if JUCE_MAC
+        m.addItem (5, "Show in Finder");
+       #elif JUCE_WINDOWS
+        m.addItem (5, "Show in Explorer");
+       #else
+        m.addItem (5, "Show in folder");
+       #endif
         m.addSeparator();
         m.addItem (3, "Delete (move to Trash)");
         juce::Component::SafePointer<PresetPage> safe (this);
@@ -193,6 +200,7 @@ void PresetPage::listBoxItemClicked (int row, const juce::MouseEvent& e)
                              if (r == 2) safe->toggleFavourite (p);
                              if (r == 3) safe->deletePreset (p);
                              if (r == 4) safe->renamePreset (p);
+                             if (r == 5) p.file.revealToUser();   // opens the folder with the file selected
                          });
         return;
     }
