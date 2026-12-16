@@ -12,7 +12,7 @@ juce::File PresetManager::folder()
    #else
     auto base = juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory);
    #endif
-    auto dir = base.getChildFile ("seqpigold").getChildFile ("Presets")   // separate from the current SEQ PIG;
+    auto dir = base.getChildFile ("seqpigold").getChildFile ("Presets");   // separate from the current SEQ PIG
     dir.createDirectory();
     return dir;
 }
