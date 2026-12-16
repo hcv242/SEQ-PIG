@@ -9,6 +9,16 @@ static juce::Colour laneColour (int l, float alpha = 1.0f)
     return juce::Colour::fromFloatRGBA (LANES[(size_t) l].r, LANES[(size_t) l].g, LANES[(size_t) l].b, alpha);
 }
 
+// value text at the top-left of a step cell, with a faint shadow so it reads on bright bars
+static void drawCellValue (juce::Graphics& g, const juce::String& t, float x, float y, float w, float alpha)
+{
+    g.setFont (juce::FontOptions (10.5f, juce::Font::bold));
+    g.setColour (juce::Colours::black.withAlpha (0.55f * alpha));
+    g.drawText (t, juce::Rectangle<float> (x + 1.0f, y + 1.0f, w, 13), juce::Justification::centredLeft);
+    g.setColour (juce::Colours::white.withAlpha (0.95f * alpha));
+    g.drawText (t, juce::Rectangle<float> (x, y, w, 13), juce::Justification::centredLeft);
+}
+
 // small padlock icon
 static void drawPadlock (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c)
 {
@@ -267,26 +277,20 @@ void GridComponent::paint (juce::Graphics& g)
             {
                 const float hh = (rh - 5) / 2 * (float) std::abs (v) / 3.0f;   // OCT is -3..+3
                 g.fillRect (x0 + 3, v >= 0 ? mid - hh : mid, cw - 6, juce::jmax (1.0f, hh));
-                g.setColour (juce::Colours::white.withAlpha (0.92f * alpha));       // same place and size as the note names
-                g.setFont (juce::FontOptions (10.5f, juce::Font::bold));
-                g.drawText ((v > 0 ? "+" : "") + juce::String (v), juce::Rectangle<float> (x0 + 3, y + 2, cw, 13), juce::Justification::centredLeft);
+                drawCellValue (g, (v > 0 ? "+" : "") + juce::String (v), x0 + 3, y + 2, cw, alpha);   // same place as the note names
             }
             else
             {
                 const float f = (float) (v - ln.min) / (float) (ln.max - ln.min), bh = juce::jmax (1.0f, (rh - 5) * f);
                 g.fillRect (x0 + 3, y + rh - 2 - bh, cw - 6, bh);
-                if (l == L_CC)
+                if (l == L_CC || l == L_VEL || l == L_PROB)   // value top-left, like the note names
                 {
-                    g.setColour (juce::Colours::white.withAlpha (0.85f * alpha));
-                    g.setFont (juce::FontOptions (8.0f));
-                    g.drawText (juce::String (v), juce::Rectangle<float> (x0 + 3, y + 2, cw, 10), juce::Justification::centredLeft);
+                    drawCellValue (g, juce::String (v) + (l == L_PROB ? "%" : ""), x0 + 3, y + 2, cw, alpha);
                 }
                 if (l == L_PITCH)
                 {
                     static const char* names[] = { "C","C#","D","D#","E","F","F#","G","G#","A","A#","B","C" };
-                    g.setColour (juce::Colours::white.withAlpha (0.92f * alpha));
-                    g.setFont (juce::FontOptions (10.5f, juce::Font::bold));
-                    g.drawText (snap.P.mode == 0 ? names[juce::jlimit (0, 12, v)] : "-", juce::Rectangle<float> (x0 + 3, y + 2, cw, 13), juce::Justification::centredLeft);
+                    drawCellValue (g, snap.P.mode == 0 ? names[juce::jlimit (0, 12, v)] : "-", x0 + 3, y + 2, cw, alpha);
                 }
             }
             if (snap.hasGen && snap.gen[(size_t) l][(size_t) i] != snap.base[(size_t) l][(size_t) i])
@@ -305,7 +309,7 @@ void GridComponent::paint (juce::Graphics& g)
     {
         const int hl = drag == Drag::Paint ? dragLane : hoverLane;
         const int hs = drag == Drag::Paint ? lastPaintStep : hoverStep;
-        if (hl >= 0 && hl != L_PITCH && hs >= page * COLS && hs < page * COLS + COLS)   // PITCH already shows its note
+        if ((hl == L_ON || hl == L_GATE) && hs >= page * COLS && hs < page * COLS + COLS)   // other tracks show their values in the cells
         {
             static const char* names[] = { "C","C#","D","D#","E","F","F#","G","G#","A","A#","B","C+" };
             const int v = snap.eff (hl, hs);
