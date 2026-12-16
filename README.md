@@ -89,7 +89,7 @@ The factory presets are the `.seqp` files in the [`FactoryPresets`](FactoryPrese
 
 To change the factory set, put your edited `.seqp` files in `FactoryPresets` (and delete the ones you don't want), then rebuild.
 
-Deleted factory presets don't come back. To reinstall them, delete the hidden `.factory-presets-v13` file in the presets folder.
+Deleted factory presets don't come back. To reinstall them, delete the hidden `.factory-presets-v14` file in the presets folder.
 
 ## Locking steps
 

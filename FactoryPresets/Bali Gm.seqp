@@ -18,7 +18,7 @@
     <PARAM id="scale" value="0.0"/>
     <PARAM id="snap" value="0.0"/>
     <PARAM id="swing" value="50.0"/>
-    <PARAM id="transpose" value="0.0"/>
+    <PARAM id="transpose" value="12.0"/>
     <PARAM id="velpct" value="100.0"/>
   </PARAMS>
 </SEQPIGPRESET>
