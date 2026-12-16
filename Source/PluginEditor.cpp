@@ -208,7 +208,8 @@ juce::String GridComponent::getTooltip()
         return "Step " + juce::String (i + 1) + (locked ? " is LOCKED (padlock)." : " is unlocked.")
              + "\nClick to " + (locked ? "unlock it." : "lock it.") + " Regen and Auto Gen never change a locked step "
                "in any track, so you can keep the parts you like and re-roll the rest."
-               "\nRight-click for Copy, Cut, Paste, Duplicate, Insert, Delete and Clear (all the step tracks of this step).";
+               "\nRight-click for Copy, Cut, Paste, Duplicate, Insert, Delete and Clear (all the step tracks of this step), "
+               "Copy steps 1-16 to 17-32, and Remove the steps past each track's length.";
     }
 
     const int l = laneAtY (y);
@@ -838,6 +839,10 @@ void GridComponent::showStepActions (int st, juce::Point<float> at)
     m.addItem (7, "Clear (default values)");
     m.addSeparator();
     m.addItem (8, locked ? "Unlock" : "Lock (Regen leaves it alone)");
+    m.addSeparator();
+    m.addSectionHeader ("All steps");
+    m.addItem (9, "Copy steps 1-16 to 17-32");
+    m.addItem (10, "Remove the steps past each track's length");
     juce::Component::SafePointer<GridComponent> safe (this);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this)
                          .withTargetScreenArea (localAreaToGlobal (juce::Rectangle<int> ((int) at.x, (int) at.y, 1, 1))),
@@ -860,6 +865,8 @@ void GridComponent::applyStepAction (int st, int id)
             case 6: p.deleteStep (st); break;
             case 7: p.clearStep (st); break;
             case 8: p.lock[(size_t) st] = p.lock[(size_t) st] ? 0 : 1; break;
+            case 9: p.copyFirstHalf(); break;
+            case 10: p.clearPastLength(); break;
             default: break;
         }
     }

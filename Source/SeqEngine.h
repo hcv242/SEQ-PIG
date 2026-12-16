@@ -129,6 +129,8 @@ public:
     void insertStep(int step);                                 // later steps move right, the last falls off; with Undo
     void deleteStep(int step);                                 // later steps move left, the last becomes a default step; with Undo
     void clearStep(int step);                                  // back to the defaults; with Undo
+    void copyFirstHalf();                                      // steps 1-16 copied onto 17-32 (step tracks); with Undo
+    void clearPastLength();                                    // steps past each track's length: defaults, ON switched off; with Undo
     void transposePitch(int semitones);          // every step; past an octave it carries into OCT; with Undo
     bool addCCTrack();                           // shows one more CC track, starting from the defaults
     bool removeCCTrack(int cc);                  // the tracks below it move up

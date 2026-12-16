@@ -424,6 +424,19 @@ void Pattern::clearStep(int i) {
     for (int l = 0; l < 6; ++l) setStep(l, i, defaultStep(l, i));
 }
 
+void Pattern::copyFirstHalf() {
+    pushHist();
+    for (auto* arr : {&base, &gen})
+        for (int l = 0; l < 6; ++l)
+            for (int i = 0; i < NSTEPS / 2; ++i) (*arr)[l][i + NSTEPS / 2] = (*arr)[l][i];
+}
+
+void Pattern::clearPastLength() {
+    pushHist();
+    for (int l = 0; l < 6; ++l)
+        for (int i = laneLen(l); i < NSTEPS; ++i) setStep(l, i, l == L_ON ? 0 : defaultStep(l, i));
+}
+
 void Pattern::transposePitch(int semis) {
     pushHist();
     for (auto* arr : {&base, &gen})   // the drawn and the regenerated steps both move

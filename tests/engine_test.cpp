@@ -182,6 +182,21 @@ int main() {
         t.undo(); t.undo(); ok = true; for (int i = 0; i < NSTEPS; ++i) ok &= t.base[L_PITCH][i] == i % 12 && t.base[L_OCT][i] == 0;
         CHECK(ok, "Undo after transposing");
     }
+    { // 6f. copy 1-16 to 17-32, remove the steps past the length
+        Pattern p; p.hasGen = true;
+        for (int i = 0; i < NSTEPS; ++i) { p.setStep(L_PITCH, i, i % 12); p.setStep(L_VEL, i, 1 + i); p.setStep(L_ON, i, 1); }
+        p.copyFirstHalf();
+        bool ok = true; for (int i = 0; i < 16; ++i) ok &= p.eff(L_PITCH, 16 + i) == i % 12 && p.eff(L_VEL, 16 + i) == 1 + i;
+        CHECK(ok && p.eff(L_VEL, 3) == 4, "copy steps 1-16 onto 17-32");
+        p.undo(); CHECK(p.eff(L_VEL, 20) == 21, "Undo after copying");
+        p.P.len = 32; p.llen[L_VEL] = 10; p.llen[L_ON] = 12; p.llen[L_PITCH] = 32;
+        p.clearPastLength();
+        CHECK(p.eff(L_VEL, 9) == 10 && p.eff(L_VEL, 10) == LANES[L_VEL].def && p.eff(L_VEL, 31) == LANES[L_VEL].def, "VEL past its length back to default");
+        CHECK(p.eff(L_ON, 11) == 1 && p.eff(L_ON, 12) == 0 && p.eff(L_PITCH, 31) == 31 % 12, "ON past its length switched off; a full-length track untouched");
+        p.undo(); CHECK(p.eff(L_ON, 20) == 1 && p.eff(L_VEL, 20) == 21, "Undo after removing");
+        Pattern m; m.P.len = 16; for (int i = 0; i < NSTEPS; ++i) m.setStep(L_ON, i, 1);
+        m.clearPastLength(); CHECK(m.eff(L_ON, 15) == 1 && m.eff(L_ON, 16) == 0, "Len 16: everything from step 17 is removed");
+    }
     { // 6e. Auto Gen: regenerates while playing, as much as CHANCE allows
         auto count = [STEP](int autoregen, int amt) {
             Run r; plain(r.pat); r.pat.P.autoregen = autoregen; r.pat.P.rate = 4;   // 1/16
