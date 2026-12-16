@@ -33,6 +33,8 @@ private:
     void step (int delta);
     void doSave();
     void deletePreset (const PresetInfo&);
+    void renamePreset (const PresetInfo&);
+    std::unique_ptr<juce::AlertWindow> renameBox;
     void toggleFavourite (const PresetInfo&);
     void flash (juce::TextButton&, const juce::String& text);
     void disarm();

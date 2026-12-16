@@ -252,6 +252,10 @@ juce::String GridComponent::getTooltip()
     const int i = stepAtX (x);
     juce::String t = lane + ", step " + juce::String (i + 1) + ": " + stepValueText (l, snap.eff (l, i)) + ".\n";
     if (l == L_ON) t << "Click to switch it on/off. Drag across steps to paint the same state.";
+    else if (l == L_PITCH) t << "Click or drag up/down in the cell to set the value; drag across steps to draw. Shift-drag up/down scales the whole track."
+                              "\nRight-click: Transpose up/down (1-12 semitones) and ready-made pitch patterns.";
+    else if (! stepPresets (l).empty()) t << "Click or drag up/down in the cell to set the value; drag across steps to draw. Shift-drag up/down scales the whole track."
+                              "\nRight-click for ready-made " + juce::String (LANES[(size_t) l].name).toUpperCase() + " patterns.";
     else           t << "Click or drag up/down in the cell to set the value; drag across steps to draw. Shift-drag up/down scales the whole track.";
     if (snap.lock[(size_t) i]) t << "\nThis step is locked: Regen won't change it.";
     if (i >= snap.laneLen (l)) t << "\nThis step is past the track's length, so it doesn't play.";
@@ -531,6 +535,13 @@ void GridComponent::mouseDown (const juce::MouseEvent& e)
         drag = Drag::MsegPoint; msegIdx = idx; p.msegGen[(size_t) c] = m;
         repaint(); return;
     }
+    if (e.mods.isPopupMenu() && ! stepPresets (l).empty())   // right-click the steps: ready-made patterns (and Transpose on PITCH)
+    {
+        juce::Component::SafePointer<GridComponent> safe (this);
+        const auto at = e.position;
+        juce::MessageManager::callAsync ([safe, l, at] { if (safe != nullptr) safe->showStepMenu (l, at); });
+        return;
+    }
     const int i = stepAtX (x);
     if (e.mods.isShiftDown() && l != L_ON)
     {
@@ -748,6 +759,42 @@ void GridComponent::applyShape (int c, int id)
         else if (id >= 2000)                                p.setRhythm (c, id - 2000);
         else if (id >= 1000)                                p.setLfo (c, (id - 1000) / 10, (id - 1000) % 10);
         else if (id >= 100 && id < 100 + (int) SHAPE_NAMES.size()) p.setShape (c, id - 100);
+    }
+    repaint();
+}
+
+void GridComponent::showStepMenu (int l, juce::Point<float> at)
+{
+    juce::PopupMenu m;
+    m.addSectionHeader (juce::String (LANES[(size_t) l].name).toUpperCase() + " steps");
+    if (l == L_PITCH)
+    {
+        juce::PopupMenu up, down;
+        for (int n = 1; n <= 12; ++n)
+        {
+            const juce::String extra = n == 12 ? "  (octave)" : n == 7 ? "  (fifth)" : n == 5 ? "  (fourth)" : "";
+            up.addItem (500 + n, "+" + juce::String (n) + extra);
+            down.addItem (500 - n, "-" + juce::String (n) + extra);
+        }
+        m.addSubMenu ("Transpose up", up);
+        m.addSubMenu ("Transpose down", down);
+        m.addSeparator();
+    }
+    const auto& list = stepPresets (l);
+    for (int k = 0; k < (int) list.size(); ++k) m.addItem (100 + k, list[(size_t) k].name);
+    juce::Component::SafePointer<GridComponent> safe (this);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this)
+                         .withTargetScreenArea (localAreaToGlobal (juce::Rectangle<int> ((int) at.x, (int) at.y, 1, 1))),
+                     [safe, l] (int id) { if (safe != nullptr) safe->applyStepMenu (l, id); });
+}
+
+void GridComponent::applyStepMenu (int l, int id)
+{
+    if (id <= 0) return;
+    {
+        const juce::SpinLock::ScopedLockType lock (proc.patternLock);
+        if (id >= 488 && id <= 512) proc.pattern.transposePitch (id - 500);
+        else if (id >= 100 && id < 100 + (int) stepPresets (l).size()) proc.pattern.applyStepPreset (l, id - 100);
     }
     repaint();
 }

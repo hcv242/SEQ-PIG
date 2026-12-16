@@ -81,6 +81,9 @@ struct StepEvent {
 struct MsegPoint { float x = 0, y = 0, c = 0; };
 constexpr int MSEG_MAX = 64;   // a 1/16 gate needs 64 (two points per edge)
 constexpr int CC_PER_STEP = 8;          // CC curve resolution: values sent per step
+// Ready-made step patterns for a track (16 steps, repeated on 17-32), shown when right-clicking its steps.
+struct StepPreset { const char* name; std::array<int, 16> v; };
+const std::vector<StepPreset>& stepPresets(int lane);   // empty for tracks without presets
 extern const std::vector<const char*> SHAPE_NAMES;   // ready-made curves for the CC tracks
 extern const std::vector<const char*> LFO_NAMES;     // Sine, Triangle, Saw up, Saw down, Square, S&H, Smooth random
 extern const std::vector<const char*> RHYTHM_NAMES;  // gates, pumps, plucks... on 16 slots across the curve
@@ -118,6 +121,8 @@ public:
     void setLfo(int cc, int kind, int rateIdx) { setCurve(cc, lfoShape(kind, rateIdx, [this] { return rand01(); })); }
     void setRhythm(int cc, int kind) { setCurve(cc, rhythmShape(kind)); }
     void flipCurve(int cc, bool reverse);        // Invert (upside down) or Reverse (back to front), with Undo
+    void applyStepPreset(int lane, int index);   // all 32 steps of the track, with Undo
+    void transposePitch(int semitones);          // every step; past an octave it carries into OCT; with Undo
     bool addCCTrack();                           // shows one more CC track, starting from the defaults
     bool removeCCTrack(int cc);                  // the tracks below it move up
 

@@ -37,6 +37,7 @@ public:
     bool remove (const PresetInfo&);                   // moves the file to the Trash / Recycle Bin
     bool setFavorite (const PresetInfo&, bool);
     bool setTags (const PresetInfo&, const juce::StringArray&);
+    juce::String rename (const PresetInfo&, const juce::String& newName);   // empty = done, otherwise why not
 
 private:
     static bool writeMeta (const PresetInfo&);

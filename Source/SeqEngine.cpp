@@ -280,6 +280,123 @@ Mseg rhythmShape(int kind) {
     return gates(g);
 }
 
+// ------------------------------------------------------------------ step presets (right-click a track's steps)
+namespace {
+using A16 = std::array<int, 16>;
+A16 fn(const std::function<int(int)>& f) { A16 a{}; for (int i = 0; i < 16; ++i) a[(size_t)i] = f(i); return a; }
+A16 rep4(int a, int b, int c, int d) { return fn([=](int i) { const int q[4] = {a, b, c, d}; return q[i % 4]; }); }
+A16 hits(std::initializer_list<int> at, int on, int off) { A16 a; a.fill(off); for (int i : at) a[(size_t)i] = on; return a; }
+A16 ramp(int from, int to) { return fn([=](int i) { return (int)std::lround(from + (to - from) * i / 15.0); }); }
+A16 all(int v) { A16 a; a.fill(v); return a; }
+}
+
+const std::vector<StepPreset>& stepPresets(int lane) {
+    static const std::vector<StepPreset> none;
+    static const std::vector<StepPreset> pitch = {
+        {"Root", all(0)},
+        {"Octave bounce", rep4(0, 12, 0, 12)},
+        {"Root - fifth", {{0, 0, 7, 0, 0, 0, 7, 0, 0, 0, 7, 0, 0, 7, 0, 7}}},
+        {"Root - fifth - octave", rep4(0, 7, 12, 7)},
+        {"Major arp", rep4(0, 4, 7, 12)},
+        {"Minor arp", rep4(0, 3, 7, 12)},
+        {"Minor arp up/down", {{0, 3, 7, 12, 7, 3, 0, 3, 0, 3, 7, 12, 10, 7, 3, 0}}},
+        {"Minor pentatonic run", {{0, 3, 5, 7, 10, 12, 10, 7, 5, 3, 0, 3, 5, 7, 10, 12}}},
+        {"Walking bass", {{0, 3, 5, 7, 10, 7, 5, 3, 0, 5, 7, 10, 12, 10, 7, 5}}},
+        {"Acid line 1", {{0, 0, 12, 0, 3, 0, 12, 5, 0, 0, 7, 0, 12, 3, 10, 0}}},
+        {"Acid line 2", {{0, 12, 0, 0, 7, 0, 10, 12, 0, 0, 3, 0, 5, 7, 12, 0}}},
+        {"Dub (root, 7th, octave)", {{0, 0, 10, 12, 0, 0, 7, 10, 0, 0, 10, 12, 0, 5, 7, 10}}},
+        {"Phrygian riff", {{0, 1, 0, 0, 3, 1, 0, 7, 0, 1, 0, 0, 5, 3, 1, 0}}},
+        {"Semitone trill", rep4(0, 1, 0, 1)},
+        {"Chromatic climb", {{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 7, 5, 3}}},
+    };
+    static const std::vector<StepPreset> oct = {
+        {"All 0", all(0)},
+        {"Up on the beats", rep4(1, 0, 0, 0)},
+        {"Down on the beats", rep4(-1, 0, 0, 0)},
+        {"Up on the off-beats (1/8)", rep4(0, 0, 1, 0)},
+        {"Down on the off-beats (1/8)", rep4(0, 0, -1, 0)},
+        {"Up every other step", rep4(0, 1, 0, 1)},
+        {"Gallop (every 3rd up)", fn([](int i) { return i % 3 == 2 ? 1 : 0; })},
+        {"Tresillo jumps 3-3-2", hits({0, 3, 6, 8, 11, 14}, 1, 0)},
+        {"Acid jumps", {{0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 1, 0}}},
+        {"Octave hops", {{0, 1, 0, -1, 0, 0, 1, 0, -1, 0, 1, 0, 0, -1, 0, 1}}},
+        {"Climb per beat", fn([](int i) { return i / 4 - 1; })},
+        {"Drop on the last beat", fn([](int i) { return i >= 12 ? -1 : 0; })},
+        {"Up on the backbeat (2 & 4)", hits({4, 12}, 1, 0)},
+    };
+    static const std::vector<StepPreset> vel = {
+        {"Flat 100", all(100)},
+        {"Accent the beats", rep4(120, 80, 80, 80)},
+        {"Accent the off-beats", rep4(75, 75, 120, 75)},
+        {"Backbeat (2 & 4)", fn([](int i) { return i == 4 || i == 12 ? 127 : i % 2 == 0 ? 95 : 70; })},
+        {"Tambourine 16ths", fn([](int i) { return i == 4 || i == 12 ? 127 : i % 4 == 0 ? 96 : i % 2 == 0 ? 84 : 52; })},
+        {"Tambourine (Motown, 8ths + ghosts)", fn([](int i) { return i == 4 || i == 12 ? 127 : i % 2 == 0 ? 90 : (i % 4 == 1 ? 46 : 38); })},
+        {"Shaker 16ths", rep4(80, 55, 110, 55)},
+        {"Hi-hat 16ths", rep4(110, 60, 85, 60)},
+        {"Ghost notes", rep4(110, 40, 40, 70)},
+        {"Tresillo accents 3-3-2", hits({0, 3, 6, 8, 11, 14}, 127, 70)},
+        {"Swell per beat", rep4(60, 80, 100, 127)},
+        {"Crescendo", ramp(40, 127)},
+        {"Decrescendo", ramp(127, 40)},
+        {"Humanize (100 +/- 8)", {{100, 92, 104, 95, 101, 90, 106, 97, 99, 93, 105, 94, 102, 91, 107, 96}}},
+    };
+    static const std::vector<StepPreset> prob = {
+        {"All 100%", all(100)},
+        {"Sure beats, loose rest (60%)", rep4(100, 60, 60, 60)},
+        {"Off-beats 50%", rep4(100, 50, 100, 50)},
+        {"Sparse (beats sure, rest 30%)", rep4(100, 30, 30, 30)},
+        {"Ghost layer", rep4(100, 40, 80, 40)},
+        {"Humanize (90%)", rep4(100, 90, 90, 90)},
+        {"Fill at the end", fn([](int i) { return i < 12 ? 100 : 50; })},
+        {"Fade out", ramp(100, 20)},
+        {"Fade in", ramp(20, 100)},
+        {"Random-ish", {{100, 40, 70, 30, 90, 50, 60, 20, 100, 30, 80, 40, 90, 60, 50, 25}}},
+    };
+    static const std::vector<StepPreset> gate = {
+        {"50% (default)", all(50)},
+        {"Staccato 25%", all(25)},
+        {"Very short 10%", all(10)},
+        {"Legato 100%", all(100)},
+        {"Slide all (115%)", all(115)},
+        {"Long 150%", all(150)},
+        {"Short - long", rep4(30, 90, 30, 90)},
+        {"Long on the beats", rep4(90, 30, 30, 30)},
+        {"Long on the off-beats", rep4(30, 30, 90, 30)},
+        {"Gallop", fn([](int i) { return i % 3 == 0 ? 80 : 25; })},
+        {"Slide every 4th step", rep4(50, 50, 50, 115)},
+        {"Acid slides", hits({3, 7, 10, 14}, 115, 50)},
+        {"Swell (short to long)", ramp(15, 100)},
+        {"Decay (long to short)", ramp(100, 15)},
+    };
+    switch (lane) {
+        case L_PITCH: return pitch;
+        case L_OCT: return oct;
+        case L_VEL: return vel;
+        case L_PROB: return prob;
+        case L_GATE: return gate;
+        default: return none;
+    }
+}
+
+void Pattern::applyStepPreset(int lane, int index) {
+    const auto& list = stepPresets(lane);
+    if (index < 0 || index >= (int)list.size()) return;
+    pushHist();
+    for (int i = 0; i < NSTEPS; ++i)
+        setStep(lane, i, std::clamp(list[(size_t)index].v[(size_t)(i % 16)], LANES[lane].min, LANES[lane].max));
+}
+
+void Pattern::transposePitch(int semis) {
+    pushHist();
+    for (auto* arr : {&base, &gen})   // the drawn and the regenerated steps both move
+        for (int i = 0; i < NSTEPS; ++i) {
+            const int total = (*arr)[L_PITCH][i] + 12 * (*arr)[L_OCT][i] + semis;
+            const int o = std::clamp((int)std::floor(total / 12.0), LANES[L_OCT].min, LANES[L_OCT].max);
+            (*arr)[L_OCT][i] = o;
+            (*arr)[L_PITCH][i] = std::clamp(total - 12 * o, LANES[L_PITCH].min, LANES[L_PITCH].max);
+        }
+}
+
 bool Mseg::operator==(const Mseg& o) const {
     if (n != o.n) return false;
     for (int i = 0; i < n; ++i) if (p[i].x != o.p[i].x || p[i].y != o.p[i].y || p[i].c != o.p[i].c) return false;

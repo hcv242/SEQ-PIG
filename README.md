@@ -61,6 +61,12 @@ Settings and the pattern are saved with the Live set.
   the randomness; click `x1` / `/n` to change the lane divider (shift-click goes back);
   drag the yellow number to set the lane length; alt-click the name to reset the lane.
 - Click a step number to lock that step from Regen.
+- **Right-click the steps** of a track for ready-made patterns (each with Undo; 16 steps, repeated on 17-32):
+  - **PITCH**: *Transpose up / down* by 1-12 semitones (past an octave it moves the OCT track too), and pitch patterns: Root, Octave bounce, Root - fifth, Root - fifth - octave, Major / Minor arp, Minor arp up/down, Minor pentatonic run, Walking bass, Acid line 1 and 2, Dub, Phrygian riff, Semitone trill, Chromatic climb.
+  - **OCT**: octave rhythms: up/down on the beats or off-beats, every other step, Gallop, Tresillo 3-3-2, Acid jumps, Octave hops, Climb per beat, Drop on the last beat, Up on the backbeat.
+  - **VEL**: Flat, accents on beats / off-beats, Backbeat, Tambourine 16ths, Tambourine (Motown), Shaker, Hi-hat, Ghost notes, Tresillo accents, Swell per beat, Crescendo, Decrescendo, Humanize.
+  - **PROB**: All 100%, Sure beats / loose rest, Off-beats 50%, Sparse, Ghost layer, Humanize, Fill at the end, Fade out / in, Random-ish.
+  - **GATE**: 50%, Staccato, Very short, Legato, Slide all, Long, Short - long, Long on the beats / off-beats, Gallop, Slide every 4th, Acid slides, Swell, Decay.
 - Steps 1, 5, 9, 13 (17, 21, 25, 29) have a slightly darker background: they mark the beats.
 
 ## Source
@@ -76,7 +82,7 @@ Factory preset names are scientific words (planets, moons, elements, particles, 
 The preset browser is in the bottom-right corner, under the sequencer controls.
 
 - **Save**: type a name and tags (comma separated), then press Save. Using an existing name asks before replacing it.
-- **Load**: double-click a preset. **< / >** load the previous/next one. Right-click a preset for Load, Favourite and Delete.
+- **Load**: double-click a preset. **< / >** load the previous/next one. Right-click a preset for Load, Favourite, **Rename** and Delete.
 - **Favourites**: click the star in the list. **Favs** hides the rest. The list stays A–Z, so a starred preset stays where it is.
 - **Tags**: the tag menu shows only presets with that tag. **Tag** gives the selected preset the tags typed next to it, without changing its pattern.
 - **Delete** (right-click menu) moves the preset to the Trash / Recycle Bin.

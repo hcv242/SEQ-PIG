@@ -62,8 +62,10 @@ private:
     void setCCIndex (int cc, int index);
     void showCCMenu (int cc);
     void showShapeMenu (int cc, juce::Point<float> at);   // ready-made curves, Invert, Reverse, add/remove track
+    void showStepMenu (int lane, juce::Point<float> at);  // ready-made step patterns (+ Transpose on PITCH)
 public:
     void applyShape (int cc, int menuId);               // what the curve menu does (public for tests)
+    void applyStepMenu (int lane, int menuId);          // what a track's right-click menu does (public for tests)
 private:
     void addCCTrack();
     void removeCCTrack (int cc);

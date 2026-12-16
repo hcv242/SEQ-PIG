@@ -168,7 +168,7 @@ juce::String PresetPage::getTooltipForRow (int row)
     if (row < 0 || row >= (int) shown.size()) return {};
     const auto& p = presets.all()[(size_t) shown[(size_t) row]];
     return p.name + (p.tags.isEmpty() ? juce::String() : "  [" + p.tags.joinIntoString (", ") + "]")
-         + "\nDouble-click to load it. Click the star to make it a favourite. Right-click for Load, Favourite and Delete (moves the file to the Trash).";
+         + "\nDouble-click to load it. Click the star to make it a favourite. Right-click for Load, Favourite, Rename and Delete (moves the file to the Trash).";
 }
 
 void PresetPage::listBoxItemClicked (int row, const juce::MouseEvent& e)
@@ -181,6 +181,7 @@ void PresetPage::listBoxItemClicked (int row, const juce::MouseEvent& e)
         juce::PopupMenu m;
         m.addItem (1, "Load");
         m.addItem (2, p.favorite ? "Remove from favourites" : "Add to favourites");
+        m.addItem (4, "Rename...");
         m.addSeparator();
         m.addItem (3, "Delete (move to Trash)");
         juce::Component::SafePointer<PresetPage> safe (this);
@@ -191,6 +192,7 @@ void PresetPage::listBoxItemClicked (int row, const juce::MouseEvent& e)
                              if (r == 1) safe->loadRow (row);
                              if (r == 2) safe->toggleFavourite (p);
                              if (r == 3) safe->deletePreset (p);
+                             if (r == 4) safe->renamePreset (p);
                          });
         return;
     }
@@ -223,6 +225,31 @@ void PresetPage::toggleFavourite (const PresetInfo& p)
     refresh();
     selectByName (selected.isNotEmpty() ? selected : name, false);
     if (auto* vp = list.getViewport()) vp->setViewPosition (0, scrollY);
+}
+
+void PresetPage::renamePreset (const PresetInfo& p)
+{
+    renameBox = std::make_unique<juce::AlertWindow> ("Rename preset", "New name for \"" + p.name + "\":", juce::MessageBoxIconType::NoIcon);
+    renameBox->addTextEditor ("name", p.name);
+    renameBox->addButton ("Rename", 1, juce::KeyPress (juce::KeyPress::returnKey));
+    renameBox->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    if (auto* ed = renameBox->getTextEditor ("name")) ed->selectAll();
+    juce::Component::SafePointer<PresetPage> safe (this);
+    renameBox->enterModalState (true, juce::ModalCallbackFunction::create ([safe, p] (int r)
+    {
+        if (safe == nullptr || safe->renameBox == nullptr) return;
+        const auto newName = safe->renameBox->getTextEditorContents ("name").trim();
+        safe->renameBox.reset();
+        if (r != 1) return;
+        const auto why = safe->presets.rename (p, newName);
+        if (why.isNotEmpty())
+        {
+            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Rename preset", why);
+            return;
+        }
+        safe->refresh();
+        safe->selectByName (newName, true);
+    }), false);
 }
 
 void PresetPage::deletePreset (const PresetInfo& p)

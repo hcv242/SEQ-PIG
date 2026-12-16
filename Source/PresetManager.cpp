@@ -170,6 +170,26 @@ bool PresetManager::setFavorite (const PresetInfo& p, bool fav)
     return ok;
 }
 
+juce::String PresetManager::rename (const PresetInfo& p, const juce::String& rawName)
+{
+    const auto name = rawName.trim();
+    if (name.isEmpty()) return "Type a name.";
+    if (name == p.name) return {};
+    if (auto i = indexOf (name); i >= 0 && presets[(size_t) i].file != p.file) return "There is already a preset called " + presets[(size_t) i].name + ".";
+    auto copy = p; copy.name = name;
+    if (! writeMeta (copy)) return "Couldn't write the preset file.";
+    auto target = folder().getChildFile (juce::File::createLegalFileName (name) + kExt);   // the file gets the new name too
+    if (target.getFullPathName() != p.file.getFullPathName())
+    {
+        const bool sameFile = target.getFullPathName().equalsIgnoreCase (p.file.getFullPathName());   // only the case changes
+        if (target.existsAsFile() && ! sameFile) target = target.getNonexistentSibling();
+        p.file.moveFileTo (target);
+    }
+    if (proc.getPresetName().equalsIgnoreCase (p.name)) proc.setPresetName (name);
+    rescan();
+    return {};
+}
+
 bool PresetManager::setTags (const PresetInfo& p, const juce::StringArray& tags)
 {
     auto copy = p; copy.tags = tags;

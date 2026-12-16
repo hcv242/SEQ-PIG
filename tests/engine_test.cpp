@@ -159,6 +159,29 @@ int main() {
         }
         Pattern cl; cl.ccTracks = 3; cl.clearPattern(); CHECK(cl.ccTracks == 3, "Clear keeps the CC tracks you added");
     }
+    { // 6c. step presets and transpose (right-click menus)
+        bool inRange = true; int count = 0;
+        for (int l : {L_PITCH, L_OCT, L_VEL, L_PROB, L_GATE}) {
+            CHECK(!stepPresets(l).empty(), (std::string("presets for ") + LANES[l].name).c_str());
+            for (auto& sp : stepPresets(l)) { ++count; for (int v : sp.v) inRange &= v >= LANES[l].min && v <= LANES[l].max; }
+        }
+        CHECK(inRange && stepPresets(L_ON).empty() && stepPresets(L_CC).empty(), "every step preset is within its track's range");
+        std::printf("     (%d step presets)\n", count);
+        Pattern p; p.hasGen = true;
+        const auto before = p.base;
+        int tamb = -1; for (size_t k = 0; k < stepPresets(L_VEL).size(); ++k) if (std::string(stepPresets(L_VEL)[k].name) == "Tambourine 16ths") tamb = (int)k;
+        p.applyStepPreset(L_VEL, tamb);
+        CHECK(p.eff(L_VEL, 4) == 127 && p.eff(L_VEL, 20) == 127 && p.eff(L_VEL, 1) < p.eff(L_VEL, 2) && p.eff(L_VEL, 2) < p.eff(L_VEL, 0), "Tambourine: backbeat loudest, 8ths, then soft 16ths; repeats on 17-32");
+        p.undo(); CHECK(p.base == before, "Undo after a step preset");
+        Pattern t; for (int i = 0; i < NSTEPS; ++i) { t.setStep(L_PITCH, i, i % 12); t.setStep(L_OCT, i, 0); }
+        t.transposePitch(7);
+        bool ok = true; for (int i = 0; i < NSTEPS; ++i) ok &= t.base[L_PITCH][i] + 12 * t.base[L_OCT][i] == i % 12 + 7 && t.base[L_PITCH][i] <= 11;
+        CHECK(ok && t.base[L_PITCH][5] == 0 && t.base[L_OCT][5] == 1, "transpose +7: G -> D an octave up (carries into OCT)");
+        t.transposePitch(-12); ok = true; for (int i = 0; i < NSTEPS; ++i) ok &= t.base[L_PITCH][i] + 12 * t.base[L_OCT][i] == i % 12 - 5;
+        CHECK(ok, "transpose -12: every note an octave lower");
+        t.undo(); t.undo(); ok = true; for (int i = 0; i < NSTEPS; ++i) ok &= t.base[L_PITCH][i] == i % 12 && t.base[L_OCT][i] == 0;
+        CHECK(ok, "Undo after transposing");
+    }
     { // 7. state round trip
         Pattern a; a.rng.seed(5); a.regen(); a.amt[2] = 77; a.llen[5] = 12; a.lock[3] = 1; a.P.autoregen = 4;
         auto s = a.getState(); Pattern b; bool ok = b.setState(s);
