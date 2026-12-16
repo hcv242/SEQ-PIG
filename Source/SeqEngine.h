@@ -113,6 +113,7 @@ public:
     std::array<std::array<int, NSTEPS>, NL> base{}, gen{};
     std::array<int, NL> amt{}, div{}, llen{};
     std::array<int, NSTEPS> lock{};
+    std::array<std::array<int, NSTEPS>, 6> cellLock{};   // one step of one step track locked (Alt-click); saved at the end of the state
     bool hasGen = false;
     std::array<Mseg, NCC> mseg, msegGen;         // each CC track's curve as drawn, and as played (after Regen)
     int ccTracks = 1;                            // how many CC tracks are used (1..NCC)

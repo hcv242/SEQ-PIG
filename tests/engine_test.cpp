@@ -197,6 +197,18 @@ int main() {
         Pattern m; m.P.len = 16; for (int i = 0; i < NSTEPS; ++i) m.setStep(L_ON, i, 1);
         m.clearPastLength(); CHECK(m.eff(L_ON, 15) == 1 && m.eff(L_ON, 16) == 0, "Len 16: everything from step 17 is removed");
     }
+    { // 6g. single-step locks
+        Pattern p; for (auto& a : p.amt) a = 100;
+        p.setStep(L_PITCH, 4, 7); p.setStep(L_VEL, 4, 33);
+        p.cellLock[L_PITCH][4] = 1;
+        bool pitchKept = true; int velChanged = 0;
+        for (int r = 0; r < 30; ++r) { p.regenAll(); pitchKept &= p.eff(L_PITCH, 4) == 7; velChanged += p.eff(L_VEL, 4) != 33; }
+        CHECK(pitchKept && velChanged > 10, "a locked PITCH step keeps its value through Regen; the same step's VEL still changes");
+        Pattern back; back.setState(p.getState());
+        CHECK(back.cellLock[L_PITCH][4] == 1 && back.cellLock[L_VEL][4] == 0, "single-step locks are saved and loaded");
+        auto old = p.getState(); old.resize(old.size() - 6 * NSTEPS);   // a state saved before single-step locks
+        Pattern o; CHECK(o.setState(old) && o.cellLock[L_PITCH][4] == 0 && o.eff(L_PITCH, 4) == 7, "states without single-step locks still load");
+    }
     { // 6e. Auto Gen: regenerates while playing, as much as CHANCE allows
         auto count = [STEP](int autoregen, int amt) {
             Run r; plain(r.pat); r.pat.P.autoregen = autoregen; r.pat.P.rate = 4;   // 1/16

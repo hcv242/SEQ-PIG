@@ -470,6 +470,7 @@ void Pattern::initLanes() {
     }
     ccTracks = 1;
     lock.fill(0);
+    for (auto& row : cellLock) row.fill(0);
     hasGen = false;
 }
 
@@ -528,7 +529,7 @@ void Pattern::regenLane(int l) {
     double a = amt[l] / 100.0;
     int lo = LANES[l].min, hi = LANES[l].max;
     for (int i = 0; i < NSTEPS; ++i) {
-        if (lock[i]) { gen[l][i] = base[l][i]; continue; }
+        if (lock[i] || (l < 6 && cellLock[l][i])) { gen[l][i] = base[l][i]; continue; }
         int b = base[l][i], v = b;
         if (a > 0) {
             switch (l) {
@@ -688,6 +689,7 @@ std::vector<double> Pattern::getState() const {
             a.push_back(m->n);
             for (int i = 0; i < m->n; ++i) { a.push_back(m->p[i].x); a.push_back(m->p[i].y); a.push_back(m->p[i].c); }
         }
+    for (const auto& row : cellLock) for (int v : row) a.push_back(v);   // single-step locks (at the end, so older states still load)
     return a;
 }
 
@@ -713,6 +715,9 @@ bool Pattern::setState(const std::vector<double>& a) {
             m->n = cnt;
             for (int i = 0; i < cnt; ++i) { m->p[i].x = (float)a[k]; m->p[i].y = (float)a[k + 1]; m->p[i].c = (float)a[k + 2]; k += 3; }
         }
+    for (auto& row : cellLock) row.fill(0);
+    if (k + 6 * (size_t)NSTEPS <= a.size())
+        for (auto& row : cellLock) for (auto& v : row) v = a[k++] != 0 ? 1 : 0;
     hist.clear(); fut.clear();
     return true;
 }

@@ -263,7 +263,9 @@ juce::String GridComponent::getTooltip()
     else if (! stepPresets (l).empty()) t << "Click or drag up/down in the cell to set the value; drag across steps to draw. Shift-drag up/down scales the whole track."
                               "\nRight-click for ready-made " + juce::String (LANES[(size_t) l].name).toUpperCase() + " patterns.";
     else           t << "Click or drag up/down in the cell to set the value; drag across steps to draw. Shift-drag up/down scales the whole track.";
+    if (l < 6) t << "\nAlt-click locks just this step of this track (gold frame + padlock): Regen and Auto Gen leave it alone.";
     if (snap.lock[(size_t) i]) t << "\nThis step is locked: Regen won't change it.";
+    else if (l < 6 && snap.cellLock[(size_t) l][(size_t) i]) t << "\nThis step of " + lane.toUpperCase() + " is locked: Regen won't change it (Alt-click to unlock).";
     if (i >= snap.laneLen (l)) t << "\nThis step is past the track's length, so it doesn't play.";
     return t;
 }
@@ -428,6 +430,14 @@ void GridComponent::paint (juce::Graphics& g)
             }
             if (! isCC (l) && snap.hasGen && snap.gen[(size_t) l][(size_t) i] != snap.base[(size_t) l][(size_t) i])
             { g.setColour (juce::Colours::white.withAlpha (0.6f)); g.fillRect (x0 + cw - 4, y + 3, 2.0f, 2.0f); }
+            if (l < 6 && snap.cellLock[(size_t) l][(size_t) i])   // this one step is locked: gold frame + padlock
+            {
+                const auto gold = juce::Colour (0xffd9a640);
+                g.setColour (gold); g.drawRect (juce::Rectangle<float> (x0 + 1, y + 2, cw - 2, rh - 3), 1.2f);
+                const float lw = narrow() ? 5.5f : 7.0f, lh = narrow() ? 7.0f : 8.5f;
+                g.setColour (juce::Colour (0xcc1c1d21)); g.fillRoundedRectangle (x0 + cw - lw - 4.5f, y + rh - lh - 4.5f, lw + 3, lh + 3, 1.5f);
+                drawPadlock (g, { x0 + cw - lw - 3, y + rh - lh - 3, lw, lh }, gold);
+            }
         }
         if (isCC (l)) drawCurve (g, snap, l, y, rh, cw, n);
         if (n <= COLS)      // end-of-track marker
@@ -458,10 +468,14 @@ void GridComponent::paint (juce::Graphics& g)
                 default:      t = juce::String (v); break;
             }
             const float x0 = LW + (float) hs * cw, y0 = HH + (float) rowOf (hl) * rh;
-            const auto box = juce::Rectangle<float> (x0 + 1, y0 + rh / 2 - 8, cw - 2, 16);
+            g.setFont (juce::FontOptions (narrow() ? 9.0f : 10.0f, juce::Font::bold));
+            const float tw = juce::GlyphArrangement::getStringWidth (g.getCurrentFont(), t) + 8;   // wide enough for the text, even at 32 steps
+            const float bw = juce::jmax (cw - 2, tw);
+            const float bx = juce::jlimit (LW + 1, W - bw - 1, x0 + cw / 2 - bw / 2);
+            const auto box = juce::Rectangle<float> (bx, y0 + rh / 2 - 8, bw, 16);
             g.setColour (juce::Colour (0xee1c1d21)); g.fillRoundedRectangle (box, 3.0f);
             g.setColour (laneColour (hl)); g.drawRoundedRectangle (box, 3.0f, 1.0f);
-            g.setFont (juce::FontOptions (10.0f, juce::Font::bold));
+            g.setFont (juce::FontOptions (narrow() ? 9.0f : 10.0f, juce::Font::bold));
             g.setColour (juce::Colours::white);
             g.drawText (t, box, juce::Justification::centred);
         }
@@ -549,6 +563,12 @@ void GridComponent::mouseDown (const juce::MouseEvent& e)
         if (idx < 0) idx = m.insert (curvePos (p, l, x), curveVal (l, y));
         if (idx < 0) return;
         drag = Drag::MsegPoint; msegIdx = idx; p.msegGen[(size_t) c] = m;
+        repaint(); return;
+    }
+    if (e.mods.isAltDown() && l < 6 && x >= LW && ! e.mods.isPopupMenu())   // Alt-click: lock / unlock this one step of this track
+    {
+        const int st = stepAtX (x);
+        p.cellLock[(size_t) l][(size_t) st] = p.cellLock[(size_t) l][(size_t) st] ? 0 : 1;
         repaint(); return;
     }
     if (e.mods.isPopupMenu() && ! stepPresets (l).empty())   // right-click the steps: ready-made patterns (and Transpose on PITCH)
@@ -892,6 +912,14 @@ void GridComponent::showStepMenu (int l, juce::Point<float> at)
     }
     const auto& list = stepPresets (l);
     for (int k = 0; k < (int) list.size(); ++k) m.addItem (100 + k, list[(size_t) k].name);
+    {
+        const int st = stepAtX (at.x);
+        bool locked;
+        { const juce::SpinLock::ScopedLockType lk (proc.patternLock); locked = proc.pattern.cellLock[(size_t) l][(size_t) st] != 0; }
+        m.addSeparator();
+        m.addItem (900 + st, (locked ? "Unlock " : "Lock ") + juce::String (LANES[(size_t) l].name).toUpperCase() + " on step " + juce::String (st + 1)
+                             + (locked ? juce::String() : juce::String ("  (Alt-click)")));
+    }
     juce::Component::SafePointer<GridComponent> safe (this);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this)
                          .withTargetScreenArea (localAreaToGlobal (juce::Rectangle<int> ((int) at.x, (int) at.y, 1, 1))),
@@ -903,7 +931,8 @@ void GridComponent::applyStepMenu (int l, int id)
     if (id <= 0) return;
     {
         const juce::SpinLock::ScopedLockType lock (proc.patternLock);
-        if (id >= 488 && id <= 512) proc.pattern.transposePitch (id - 500);
+        if (id >= 900 && id < 900 + NSTEPS) { auto& c = proc.pattern.cellLock[(size_t) l][(size_t) (id - 900)]; c = c ? 0 : 1; }
+        else if (id >= 488 && id <= 512) proc.pattern.transposePitch (id - 500);
         else if (id >= 100 && id < 100 + (int) stepPresets (l).size()) proc.pattern.applyStepPreset (l, id - 100);
     }
     repaint();
