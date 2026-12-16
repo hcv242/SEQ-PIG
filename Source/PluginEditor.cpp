@@ -52,7 +52,7 @@ static juce::String laneAbout (int l)
         case L_VEL:   return "Vel: the velocity of each step's note (1-127). Vel% on the right mixes it with the velocity you play.";
         case L_PROB:  return "Prob: the chance (0-100%) that each step plays. 100% = always, 50% = half of the time.";
         case L_CC: case L_CC2: case L_CC3: case L_CC4:
-                      return "CC: a curve you draw (MSEG), sent as smooth MIDI CC (0-127) while it plays, whether notes play or not. Right-click the curve for ready-made shapes; + under the name adds another CC track (up to 4).";
+                      return "CC: a curve you draw (MSEG), sent as smooth MIDI CC (0-127) while it plays, whether notes play or not. Right-click the curve for shapes, LFOs and rhythms; + under the name adds another CC track (up to 4).";
         default:      return {};
     }
 }
@@ -247,7 +247,7 @@ juce::String GridComponent::getTooltip()
     if (isCC (l))
         return "CC curve: one pass over this track's LENGTH (x DIV) steps, sent as smooth CC (8 values per step) to the controller in the track name."
                "\nClick to add a point, drag a point to move it (Shift snaps to the steps), double-click or right-click a point to delete it."
-               "\nAlt-drag a segment up/down to bend it. Right-click an empty spot for ready-made shapes (Triangle, Ramp, Sine...), Invert and Reverse."
+               "\nAlt-drag a segment up/down to bend it. Right-click an empty spot for ready-made Shapes, LFOs (Sine, Triangle, Saw, Square, S&H... at x1-x8) and Rhythmic gates/pumps, plus Invert and Reverse."
                "\nCHANCE + Regen move the points' heights; Undo brings them back.";
     const int i = stepAtX (x);
     juce::String t = lane + ", step " + juce::String (i + 1) + ": " + stepValueText (l, snap.eff (l, i)) + ".\n";
@@ -394,7 +394,8 @@ void GridComponent::paint (juce::Graphics& g)
             const int i = page * COLS + c;
             const float x0 = LW + (float) c * cw, alpha = i < n ? 1.0f : 0.25f;
             const int v = snap.eff (l, i);
-            g.setColour (juce::Colour::fromFloatRGBA (0.17f, 0.17f, 0.2f, alpha)); g.fillRect (x0 + 1, y + 2, cw - 2, rh - 3);
+            const float shade = i % 4 == 0 ? 0.8f : 1.0f;   // steps 1, 5, 9, 13... (the beats) a little darker
+            g.setColour (juce::Colour::fromFloatRGBA (0.17f * shade, 0.17f * shade, 0.2f * shade, alpha)); g.fillRect (x0 + 1, y + 2, cw - 2, rh - 3);
             g.setColour (laneColour (l, alpha));
             if (l == L_ON) { if (v > 0) { g.setColour (laneColour (l, 0.85f * alpha)); g.fillRect (x0 + 3, y + 4, cw - 6, rh - 7); } }
             else if (isCC (l)) {}                                // the CC curve is drawn over the whole row below
@@ -707,9 +708,22 @@ void GridComponent::removeCCTrack (int c)
 
 void GridComponent::showShapeMenu (int c, juce::Point<float> at)
 {
-    juce::PopupMenu m;
+    juce::PopupMenu m, shapes, lfo, rhythm;
     m.addSectionHeader ("CC " + juce::String (c + 1) + " curve");
-    for (int k = 0; k < (int) SHAPE_NAMES.size(); ++k) m.addItem (100 + k, SHAPE_NAMES[(size_t) k]);
+    for (int k = 0; k < (int) SHAPE_NAMES.size(); ++k) shapes.addItem (100 + k, SHAPE_NAMES[(size_t) k]);
+    for (int k = 0; k < (int) LFO_NAMES.size(); ++k)
+    {
+        juce::PopupMenu rates;
+        for (int r = 0; r < LFO_RATES; ++r)
+            rates.addItem (1000 + k * 10 + r, lfoIsRandom (k) ? juce::String (lfoRate (k, r)) + " steps"
+                                                              : "x" + juce::String (lfoRate (k, r)) + (r == 0 ? "  (1 cycle)" : "  (" + juce::String (lfoRate (k, r)) + " cycles)"));
+        lfo.addSubMenu (LFO_NAMES[(size_t) k], rates);
+    }
+    rhythm.addSectionHeader ("16 steps across the curve (LENGTH 16 = one bar of 1/16)");
+    for (int k = 0; k < (int) RHYTHM_NAMES.size(); ++k) rhythm.addItem (2000 + k, RHYTHM_NAMES[(size_t) k]);
+    m.addSubMenu ("Shapes", shapes);
+    m.addSubMenu ("LFO", lfo);
+    m.addSubMenu ("Rhythmic", rhythm);
     m.addSeparator();
     m.addItem (200, "Invert (upside down)");
     m.addItem (201, "Reverse (back to front)");
@@ -719,18 +733,23 @@ void GridComponent::showShapeMenu (int c, juce::Point<float> at)
     juce::Component::SafePointer<GridComponent> safe (this);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this)
                          .withTargetScreenArea (localAreaToGlobal (juce::Rectangle<int> ((int) at.x, (int) at.y, 1, 1))),
-                     [safe, c] (int id)
-                     {
-                         if (safe == nullptr || id <= 0) return;
-                         if (id == 300) { safe->addCCTrack(); return; }
-                         if (id == 301) { safe->removeCCTrack (c); return; }
-                         {
-                             const juce::SpinLock::ScopedLockType lock (safe->proc.patternLock);
-                             if (id >= 100 && id < 200) safe->proc.pattern.setShape (c, id - 100);
-                             else safe->proc.pattern.flipCurve (c, id == 201);
-                         }
-                         safe->repaint();
-                     });
+                     [safe, c] (int id) { if (safe != nullptr) safe->applyShape (c, id); });
+}
+
+void GridComponent::applyShape (int c, int id)
+{
+    if (id <= 0) return;
+    if (id == 300) { addCCTrack(); return; }
+    if (id == 301) { removeCCTrack (c); return; }
+    {
+        const juce::SpinLock::ScopedLockType lock (proc.patternLock);
+        auto& p = proc.pattern;
+        if (id >= 2000)      p.setRhythm (c, id - 2000);
+        else if (id >= 1000) p.setLfo (c, (id - 1000) / 10, (id - 1000) % 10);
+        else if (id >= 100)  p.setShape (c, id - 100);
+        else                 p.flipCurve (c, id == 201);
+    }
+    repaint();
 }
 
 void GridComponent::showCCMenu (int c)

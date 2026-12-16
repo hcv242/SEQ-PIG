@@ -118,7 +118,7 @@ void Pattern::setShape(int c, int shape) {
         case 2: set({{0, 127, 0}, {1, 0, 0}}); break;
         case 3: set({{0, 127, 0}, {0.5f, 127, 0}, {0.5f, 0, 0}, {1, 0, 0}}); break;
         case 4: set({{0, 127, 0}, {0.25f, 127, 0}, {0.25f, 0, 0}, {1, 0, 0}}); break;
-        case 5: set({{0, 64, -0.35f}, {0.25f, 127, 0.35f}, {0.5f, 64, -0.35f}, {0.75f, 0, 0.35f}, {1, 64, 0}}); break;
+        case 5: set({{0, 64, -0.18f}, {0.25f, 127, 0.18f}, {0.5f, 64, -0.18f}, {0.75f, 0, 0.18f}, {1, 64, 0}}); break;
         case 6: set({{0, 0, 0.6f}, {1, 127, 0}}); break;
         case 7: set({{0, 127, -0.6f}, {1, 0, 0}}); break;
         case 8: set({{0, 0, 0.5f}, {0.5f, 64, -0.5f}, {1, 127, 0}}); break;
@@ -159,6 +159,125 @@ bool Pattern::removeCCTrack(int c) {
     }
     --ccTracks;
     return true;
+}
+
+void Pattern::setCurve(int c, const Mseg& m) {
+    if (c < 0 || c >= NCC || m.n < 2) return;
+    pushHist();
+    mseg[c] = m; msegGen[c] = m;
+}
+
+// ------------------------------------------------------------------ LFO and rhythm shapes
+const std::vector<const char*> LFO_NAMES = {"Sine", "Triangle", "Saw up", "Saw down", "Square", "S&H (random steps)", "Smooth random"};
+bool lfoIsRandom(int kind) { return kind >= 5; }
+int lfoRate(int kind, int r) { r = std::clamp(r, 0, LFO_RATES - 1); return lfoIsRandom(kind) ? 4 << r : 1 << r; }
+
+namespace {
+struct Builder {
+    Mseg m;
+    Builder() { m.n = 0; }
+    void add(double x, double y, double c = 0) { if (m.n < MSEG_MAX) m.p[m.n++] = {(float)x, (float)std::clamp(y, 0.0, 127.0), (float)c}; }
+};
+// a step function: level[i] holds from start[i] to the next start (x in 0..1, start[0] = 0)
+Mseg steps(const std::vector<std::pair<double, double>>& lv) {
+    Builder b;
+    double cur = lv[0].second;
+    b.add(0, cur);
+    for (size_t i = 1; i < lv.size(); ++i) {
+        if (lv[i].second == cur) continue;
+        b.add(lv[i].first, cur); b.add(lv[i].first, lv[i].second); cur = lv[i].second;
+    }
+    b.add(1, cur);
+    return b.m;
+}
+// gates on 16 slots: (slot, width in slots, level)
+Mseg gates(const std::vector<std::array<double, 3>>& g) {
+    std::vector<std::pair<double, double>> lv;
+    if (g.empty() || g[0][0] > 0) lv.push_back({0, 0});
+    for (auto& p : g) {
+        if (!lv.empty() && lv.back().first == p[0] / 16) lv.back().second = p[2]; else lv.push_back({p[0] / 16, p[2]});
+        if (p[0] + p[1] < 16) lv.push_back({(p[0] + p[1]) / 16, 0});
+    }
+    return steps(lv);
+}
+}
+
+Mseg lfoShape(int kind, int r, const std::function<double()>& rand01) {
+    const int n = lfoRate(kind, r);
+    Builder b;
+    switch (kind) {
+        case 0:   // sine: four bent quarters per cycle
+            for (int k = 0; k < n; ++k) {
+                const double s = (double)k / n, q = 0.25 / n;
+                b.add(s, 64, -0.18); b.add(s + q, 127, 0.18); b.add(s + 2 * q, 64, -0.18); b.add(s + 3 * q, 0, 0.18);   // within ~1 of a true sine
+            }
+            b.add(1, 64);
+            return b.m;
+        case 1:
+            for (int k = 0; k < n; ++k) { b.add((double)k / n, 0); b.add((k + 0.5) / n, 127); }
+            b.add(1, 0);
+            return b.m;
+        case 2: case 3: {   // ramps, dropping straight back between cycles
+            const double lo = kind == 2 ? 0 : 127, hi = 127 - lo;
+            b.add(0, lo);
+            for (int k = 1; k <= n; ++k) { b.add((double)k / n, hi); if (k < n) b.add((double)k / n, lo); }
+            return b.m;
+        }
+        case 4: {
+            std::vector<std::pair<double, double>> lv;
+            for (int k = 0; k < n; ++k) { lv.push_back({(double)k / n, 127}); lv.push_back({(k + 0.5) / n, 0}); }
+            return steps(lv);
+        }
+        case 5: {
+            std::vector<std::pair<double, double>> lv;
+            for (int k = 0; k < n; ++k) lv.push_back({(double)k / n, std::round(rand01() * 127)});
+            return steps(lv);
+        }
+        default:
+            for (int k = 0; k < n; ++k) b.add((double)k / n, std::round(rand01() * 127), rand01() * 0.4 - 0.2);
+            b.add(1, b.m.p[0].y);   // ends where it starts, so it loops smoothly
+            return b.m;
+    }
+}
+
+const std::vector<const char*> RHYTHM_NAMES = {"Gate 1/4", "Gate 1/8", "Gate 1/16", "Off-beat (house)", "Dotted 1/8", "Tresillo 3-3-2",
+    "Clave 3-2", "Trance gate", "Sidechain pump 1/4", "Sidechain pump 1/8", "Pluck 1/4", "Pluck 1/8", "Accents 1/16", "Stutter", "Build-up"};
+
+Mseg rhythmShape(int kind) {
+    std::vector<std::array<double, 3>> g;
+    auto every = [&g](double step, double width) { for (double s = 0; s < 16; s += step) g.push_back({s, width, 127}); };
+    auto at = [&g](std::initializer_list<double> slots, double width) { for (double s : slots) g.push_back({s, width, 127}); };
+    Builder b;
+    switch (kind) {
+        case 0: every(4, 2); break;
+        case 1: every(2, 1); break;
+        case 2: every(1, 0.5); break;
+        case 3: at({2, 6, 10, 14}, 2); break;
+        case 4: at({0, 3, 6, 9, 12}, 1.5); break;
+        case 5: at({0, 3, 6, 8, 11, 14}, 1); break;
+        case 6: at({0, 3, 6, 10, 12}, 1); break;
+        case 7: at({0, 2, 3, 5, 7, 8, 10, 11, 13, 14}, 0.75); break;
+        case 8: case 9: {   // drops on the beat, then swells back up
+            const int beats = kind == 8 ? 4 : 8;
+            b.add(0, 0, -0.6);
+            for (int k = 1; k <= beats; ++k) { b.add((double)k / beats, 127); if (k < beats) b.add((double)k / beats, 0, -0.6); }
+            return b.m;
+        }
+        case 10: case 11: {   // jumps up on the beat, decays away
+            const int beats = kind == 10 ? 4 : 8;
+            b.add(0, 127, 0.6);
+            for (int k = 1; k <= beats; ++k) { b.add((double)k / beats, 0); if (k < beats) b.add((double)k / beats, 127, 0.6); }
+            return b.m;
+        }
+        case 12: {
+            std::vector<std::pair<double, double>> lv;
+            for (int s = 0; s < 16; ++s) lv.push_back({s / 16.0, s % 4 == 0 ? 127.0 : s % 2 == 0 ? 72.0 : 32.0});
+            return steps(lv);
+        }
+        case 13: at({0, 1, 2, 3}, 0.5); at({4, 6}, 1); g.push_back({8, 4, 127}); at({12, 13, 14, 15}, 0.5); break;
+        default: for (int s = 0; s < 16; ++s) g.push_back({(double)s, 0.5, std::round(127.0 * (s + 1) / 16)}); break;
+    }
+    return gates(g);
 }
 
 bool Mseg::operator==(const Mseg& o) const {

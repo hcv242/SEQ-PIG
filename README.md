@@ -61,6 +61,7 @@ Settings and the pattern are saved with the Live set.
   the randomness; click `x1` / `/n` to change the lane divider (shift-click goes back);
   drag the yellow number to set the lane length; alt-click the name to reset the lane.
 - Click a step number to lock that step from Regen.
+- Steps 1, 5, 9, 13 (17, 21, 25, 29) have a slightly darker background: they mark the beats.
 
 ## Source
 
@@ -99,10 +100,14 @@ The top row (marked **LOCK**) holds the step numbers. Click a number to lock tha
 The bottom track sends a MIDI CC as a curve you draw (MSEG). The track name shows the controller, e.g. **CC 74**: click it for a list, or drag up/down or scroll on it. **CC off** sends nothing.
 
 - **More CC tracks**: the small **+** under the name of the last CC track adds another (up to 4), each with its own controller, curve, colour and ROTATE / CHANCE / DIV / LENGTH. **−** removes a track (the ones below move up). The window grows by one row per track. Also in the CC name menu and the curve's right-click menu.
-- **Shapes**: right-click an empty spot on a curve for ready-made shapes: Triangle, Ramp up/down, Square, Pulse 25%, Sine, Exp rise/fall, S-curve, Bounce, 4 Steps, Triangle x2, Saw x2, Flat and Random, plus **Invert** (upside down) and **Reverse** (back to front). **Undo** brings the previous curve back.
+- **Shapes**: right-click an empty spot on a curve for ready-made curves, in three menus:
+  - **Shapes**: Triangle, Ramp up/down, Square, Pulse 25%, Sine, Exp rise/fall, S-curve, Bounce, 4 Steps, Triangle x2, Saw x2, Flat, Random.
+  - **LFO**: Sine, Triangle, Saw up, Saw down, Square at x1, x2, x4 or x8 cycles across the curve; S&H (random steps) and Smooth random with 4, 8, 16 or 32 steps.
+  - **Rhythmic**: Gate 1/4, 1/8, 1/16, Off-beat (house), Dotted 1/8, Tresillo 3-3-2, Clave 3-2, Trance gate, Sidechain pump 1/4 and 1/8, Pluck 1/4 and 1/8, Accents 1/16, Stutter, Build-up. They are laid out on 16 steps across the curve, so with the CC track's LENGTH at 16 (and Rate 1/16) they sit on the beat.
+  - **Invert** (upside down) and **Reverse** (back to front). **Undo** brings the previous curve back.
 
 - The curve spans one pass of the CC track: its **LENGTH** (× **DIV**) steps. New patterns start with a triangle (0 → 127 → 0).
-- **Click** to add a point, **drag** a point to move it (**Shift** snaps it to the steps), **double-click** or **right-click** a point to delete it. **Alt-drag** a segment up/down to bend it. Up to 32 points; the first and last stay at the start and end.
+- **Click** to add a point, **drag** a point to move it (**Shift** snaps it to the steps), **double-click** or **right-click** a point to delete it. **Alt-drag** a segment up/down to bend it. Up to 64 points; the first and last stay at the start and end.
 - It is sent as smooth CC (8 values per step), only when the value changes, whether notes play or not, locked to the sequencer (Rate, Reset, Live's position and loops). Export / Drag include it.
 - **ROTATE** shifts the curve by one step, **CHANCE** + Regen move the points' heights (the drawn curve shows as a thin line), **Undo** brings it back.
 

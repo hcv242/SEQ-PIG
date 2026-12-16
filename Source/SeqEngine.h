@@ -8,6 +8,7 @@
 // Behaviour matches the SEQ_PIG Max for Live device.
 #pragma once
 #include <array>
+#include <functional>
 #include <cstdint>
 #include <random>
 #include <string>
@@ -78,9 +79,17 @@ struct StepEvent {
 // CC track envelope (MSEG): points across one loop of the CC track. x 0..1, y 0..127,
 // c = bend of the segment to the next point (-1..1, 0 = straight). The first point is at x 0, the last at x 1.
 struct MsegPoint { float x = 0, y = 0, c = 0; };
-constexpr int MSEG_MAX = 32;
+constexpr int MSEG_MAX = 64;   // a 1/16 gate needs 64 (two points per edge)
 constexpr int CC_PER_STEP = 8;          // CC curve resolution: values sent per step
 extern const std::vector<const char*> SHAPE_NAMES;   // ready-made curves for the CC tracks
+extern const std::vector<const char*> LFO_NAMES;     // Sine, Triangle, Saw up, Saw down, Square, S&H, Smooth random
+extern const std::vector<const char*> RHYTHM_NAMES;  // gates, pumps, plucks... on 16 slots across the curve
+constexpr int LFO_RATES = 4;                         // x1 x2 x4 x8 cycles (random ones: 4 8 16 32 steps)
+bool lfoIsRandom(int kind);
+int lfoRate(int kind, int rateIdx);                  // cycles, or steps for the random ones
+struct Mseg;
+Mseg lfoShape(int kind, int rateIdx, const std::function<double()>& rand01);   // rand01: 0..1
+Mseg rhythmShape(int kind);
 struct Mseg {
     std::array<MsegPoint, MSEG_MAX> p{};
     int n = 0;
@@ -105,6 +114,9 @@ public:
     std::array<Mseg, NCC> mseg, msegGen;         // each CC track's curve as drawn, and as played (after Regen)
     int ccTracks = 1;                            // how many CC tracks are used (1..NCC)
     void setShape(int cc, int shape);            // a ready-made curve (see SHAPE_NAMES), with Undo
+    void setCurve(int cc, const Mseg& m);        // any curve, with Undo
+    void setLfo(int cc, int kind, int rateIdx) { setCurve(cc, lfoShape(kind, rateIdx, [this] { return rand01(); })); }
+    void setRhythm(int cc, int kind) { setCurve(cc, rhythmShape(kind)); }
     void flipCurve(int cc, bool reverse);        // Invert (upside down) or Reverse (back to front), with Undo
     bool addCCTrack();                           // shows one more CC track, starting from the defaults
     bool removeCCTrack(int cc);                  // the tracks below it move up

@@ -121,6 +121,37 @@ int main() {
         Mseg inv = sh.mseg[0]; inv.invert(); CHECK(std::abs(inv.value(0.25) - (127 - sh.mseg[0].value(0.25))) < 0.01, "invert");
         sh.setShape(0, 6); Mseg rev = sh.mseg[0]; rev.reverse(); CHECK(std::abs(rev.value(0.2) - sh.mseg[0].value(0.8)) < 0.5, "reverse keeps the bends");
         sh.setShape(0, 1); const Mseg ramp = sh.mseg[0]; sh.setShape(0, 3); CHECK(!(sh.mseg[0] == ramp), "shape changes the curve"); sh.undo(); CHECK(sh.mseg[0] == ramp && sh.msegGen[0] == ramp, "Undo after a shape brings the previous curve back");
+        {   // LFO and rhythm shapes: valid curves that fit, and they sound where they should
+            bool valid = true; int most = 0;
+            auto ok = [&](const Mseg& m) {
+                bool v = m.n >= 2 && m.n <= MSEG_MAX && m.p[0].x == 0 && m.p[m.n - 1].x == 1;
+                for (int i = 1; i < m.n; ++i) v &= m.p[i].x >= m.p[i - 1].x;
+                most = std::max(most, m.n); return v;
+            };
+            std::mt19937 rg(3); auto rnd = [&rg] { return std::uniform_real_distribution<double>(0, 1)(rg); };
+            for (int k = 0; k < (int)LFO_NAMES.size(); ++k) for (int r = 0; r < LFO_RATES; ++r) valid &= ok(lfoShape(k, r, rnd));
+            for (int k = 0; k < (int)RHYTHM_NAMES.size(); ++k) valid &= ok(rhythmShape(k));
+            CHECK(valid, "every LFO (4 rates) and rhythm shape is a valid curve within 64 points");
+            std::printf("     (most points in one shape: %d)\n", most);
+            const Mseg sine = lfoShape(0, 0, rnd), saw2 = lfoShape(2, 1, rnd), sq4 = lfoShape(4, 2, rnd), sh = lfoShape(5, 3, rnd);
+            CHECK(sine.value(0.25) > 125 && sine.value(0.75) < 2 && std::abs(sine.value(0.5) - 64) < 2 && sine.value(0.125) > 95 && sine.value(0.125) < 115,
+                  "LFO sine x1: peak at 1/4, trough at 3/4, smooth in between");
+            CHECK(saw2.value(0.49) > 120 && saw2.value(0.51) < 8 && std::abs(saw2.value(0.25) - 63.5) < 2, "LFO saw up x2: two ramps");
+            CHECK(sq4.value(0.06) == 127 && sq4.value(0.19) == 0 && sq4.value(0.31) == 127, "LFO square x4");
+            int levels = 0; for (int i = 0; i < 32; ++i) levels += sh.value((i + 0.5) / 32) != sh.value((i + 1.5) / 32);
+            CHECK(sh.n == 2 + 2 * levels && levels > 20, "LFO S&H: 32 held random steps");
+            auto slot = [](const Mseg& m, double s) { return m.value(s / 16); };
+            const Mseg g16 = rhythmShape(2), off = rhythmShape(3), trance = rhythmShape(7), pump = rhythmShape(8), pluck = rhythmShape(10);
+            bool gateOk = true; for (int i = 0; i < 16; ++i) gateOk &= slot(g16, i + 0.25) == 127 && slot(g16, i + 0.75) == 0;
+            CHECK(gateOk, "Gate 1/16: on for the first half of every step");
+            CHECK(slot(off, 0.5) == 0 && slot(off, 2.5) == 127 && slot(off, 4.5) == 0 && slot(off, 14.5) == 127, "Off-beat: on the 'and' of each beat");
+            CHECK(slot(trance, 1.5) == 0 && slot(trance, 2.3) == 127 && slot(trance, 2.9) == 0, "Trance gate pattern");
+            CHECK(slot(pump, 0.1) < 30 && slot(pump, 3.9) > 120 && slot(pump, 4.1) < 30, "Sidechain pump: ducks on each beat, back up before the next");
+            CHECK(slot(pluck, 0.05) > 115 && slot(pluck, 3.95) < 8 && slot(pluck, 4.05) > 115, "Pluck: jumps on the beat, decays away");
+            Pattern u; const Mseg before = u.mseg[1]; u.setLfo(1, 0, 2); CHECK(u.mseg[1].n == 17, "setLfo sine x4"); u.undo();
+            CHECK(u.mseg[1] == before, "Undo after an LFO shape");
+            Pattern sv; sv.setRhythm(0, 2); Pattern back; back.setState(sv.getState()); CHECK(back.mseg[0] == sv.mseg[0] && back.mseg[0].n == 64, "a 64-point curve saves and loads");
+        }
         Pattern cl; cl.ccTracks = 3; cl.clearPattern(); CHECK(cl.ccTracks == 3, "Clear keeps the CC tracks you added");
     }
     { // 7. state round trip

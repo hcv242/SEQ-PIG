@@ -62,6 +62,9 @@ private:
     void setCCIndex (int cc, int index);
     void showCCMenu (int cc);
     void showShapeMenu (int cc, juce::Point<float> at);   // ready-made curves, Invert, Reverse, add/remove track
+public:
+    void applyShape (int cc, int menuId);               // what the curve menu does (public for tests)
+private:
     void addCCTrack();
     void removeCCTrack (int cc);
     juce::Rectangle<float> plusBox (int lane) const;     // "+" (last CC track) and "-" (any CC track when there are 2+)
