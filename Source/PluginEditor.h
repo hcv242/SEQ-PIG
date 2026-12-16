@@ -29,7 +29,7 @@ private:
     static int laneAtRow (int row) { return ROW_LANE[(size_t) row]; }
     static int rowOf (int lane) { for (int r = 0; r < seqpig::NL; ++r) if (ROW_LANE[(size_t) r] == lane) return r; return lane; }
     // top of the label-column boxes in a row: 22 high, sitting a little below centre to leave room for a caption
-    static float boxTop (float rowY, float rh) { return rowY + rh / 2 - 12; }
+    static float boxTop (float rowY, float rh) { return rowY + rh / 2 - 10; }
     float rowH() const { return ((float) getHeight() - HH) / (float) seqpig::NL; }
     float cellW() const { return ((float) getWidth() - LW) / (float) seqpig::NSTEPS; }
     int valueAt (int lane, float y) const;
