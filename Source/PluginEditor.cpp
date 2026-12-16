@@ -9,6 +9,13 @@ static juce::Colour laneColour (int l, float alpha = 1.0f)
     return juce::Colour::fromFloatRGBA (LANES[(size_t) l].r, LANES[(size_t) l].g, LANES[(size_t) l].b, alpha);
 }
 
+// the steps and curves use the same deeper colour as the CHANCE boxes on the left
+static juce::Colour stepColour (int l, float alpha = 1.0f)
+{
+    const auto& ln = LANES[(size_t) l];
+    return juce::Colour::fromFloatRGBA (ln.r * 0.6f, ln.g * 0.6f, ln.b * 0.6f, alpha);
+}
+
 // value text at the top-left of a step cell, with a faint shadow so it reads on bright bars
 static void drawCellValue (juce::Graphics& g, const juce::String& t, float x, float y, float w, float alpha, float size = 10.5f)
 {
@@ -107,8 +114,8 @@ void GridComponent::drawCurve (juce::Graphics& g, const Pattern& snap, int lane,
         else { line.lineTo (px, py); fill.lineTo (px, py); }
     }
     fill.lineTo (xb, y + rh - 2); fill.closeSubPath();
-    g.setColour (laneColour (lane, 0.28f)); g.fillPath (fill);
-    g.setColour (laneColour (lane, 0.95f)); g.strokePath (line, juce::PathStrokeType (1.2f));
+    g.setColour (stepColour (lane, 0.45f)); g.fillPath (fill);
+    g.setColour (stepColour (lane)); g.strokePath (line, juce::PathStrokeType (1.2f));
     if (! (played == drawn))   // after Regen: the drawn curve as a thin line
     {
         juce::Path d; first = true;
@@ -126,7 +133,7 @@ void GridComponent::drawCurve (juce::Graphics& g, const Pattern& snap, int lane,
         if (px < xa - 4 || px > xb + 4) continue;
         const bool active = ((drag == Drag::MsegPoint && i == msegIdx && dragLane == lane) || (i == hoverPoint && hoverLane == lane));
         g.setColour (juce::Colour (0xff1c1d21)); g.fillEllipse (px - 4.5f, py - 4.5f, 9, 9);
-        g.setColour (active ? juce::Colours::white : laneColour (lane)); g.drawEllipse (px - 3.5f, py - 3.5f, 7, 7, 1.4f);
+        g.setColour (active ? juce::Colours::white : stepColour (lane)); g.drawEllipse (px - 3.5f, py - 3.5f, 7, 7, 1.4f);
         if (active)
         {
             const auto t = juce::String (juce::roundToInt (drawn.p[(size_t) i].y));
@@ -406,8 +413,8 @@ void GridComponent::paint (juce::Graphics& g)
             const int v = snap.eff (l, i);
             const float shade = i % 4 == 0 ? 0.8f : 1.0f;   // steps 1, 5, 9, 13... (the beats) a little darker
             g.setColour (juce::Colour::fromFloatRGBA (0.17f * shade, 0.17f * shade, 0.2f * shade, alpha)); g.fillRect (x0 + 1, y + 2, cw - 2, rh - 3);
-            g.setColour (laneColour (l, alpha));
-            if (l == L_ON) { if (v > 0) { g.setColour (laneColour (l, 0.85f * alpha)); g.fillRect (x0 + pad, y + 4, cw - 2 * pad, rh - 7); } }
+            g.setColour (stepColour (l, alpha));
+            if (l == L_ON) { if (v > 0) { g.setColour (stepColour (l, alpha)); g.fillRect (x0 + pad, y + 4, cw - 2 * pad, rh - 7); } }
             else if (isCC (l)) {}                                // the CC curve is drawn over the whole row below
             else if (l == L_OCT)
             {
