@@ -93,7 +93,7 @@ bool PresetManager::save (const juce::String& rawName, const juce::StringArray& 
 
 void PresetManager::installFactoryPresets()
 {
-    auto marker = folder().getChildFile (".factory-presets-v3");   // new version: (re)write the factory presets
+    auto marker = folder().getChildFile (".factory-presets-v4");   // new version: (re)write the factory presets
     if (marker.existsAsFile()) return;
     rescan();
 
@@ -121,6 +121,35 @@ void PresetManager::installFactoryPresets()
                     pt.setStep (lane, i, (*values)[(size_t) i]);
         }
         writePreset (fp.name, parseTags (fp.tags), false, tmp.makeStateXml (false));
+        rescan();
+    }
+    for (const auto& gp : GENERATIVE_PRESETS)
+    {
+        int scaleIdx = 0;
+        for (size_t i = 0; i < seqpig::SCALES.size(); ++i)
+            if (juce::String (seqpig::SCALES[i].name) == gp.scale) scaleIdx = (int) i;
+        set ("mode", 0); set ("playmode", (float) gp.playmode); set ("rate", (float) gp.rate); set ("dir", (float) gp.dir);
+        set ("len", 16); set ("swing", (float) gp.swing); set ("velpct", (float) gp.velpct); set ("reset", 0);
+        set ("transpose", 0); set ("snap", 1); set ("scale", (float) scaleIdx); set ("autoregen", (float) gp.autoregen);
+        set ("ccnum", 0);
+        {
+            auto& pt = tmp.pattern;
+            pt.initLanes();
+            const std::pair<int, const std::array<int, 16>*> lanes[] { { seqpig::L_ON, &gp.on }, { seqpig::L_PITCH, &gp.pitch },
+                { seqpig::L_OCT, &gp.oct }, { seqpig::L_VEL, &gp.vel }, { seqpig::L_PROB, &gp.prob }, { seqpig::L_GATE, &gp.gate } };
+            for (const auto& [lane, values] : lanes)
+                for (int i = 0; i < seqpig::NSTEPS; ++i)
+                    pt.setStep (lane, i, (*values)[(size_t) i]);
+            for (int l = 0; l < seqpig::NL; ++l)
+            {
+                pt.amt[(size_t) l]  = gp.amt[(size_t) l];
+                pt.div[(size_t) l]  = gp.div[(size_t) l];
+                pt.llen[(size_t) l] = gp.llen[(size_t) l];
+            }
+            for (int i = 0; i < seqpig::NSTEPS; ++i) pt.lock[(size_t) i] = gp.lock[(size_t) i];
+            pt.P.autoregen = gp.autoregen;
+        }
+        writePreset (gp.name, parseTags (gp.tags), false, tmp.makeStateXml (false));
         rescan();
     }
     marker.replaceWithText ("Factory presets were installed. Delete this file to install them again.\n");

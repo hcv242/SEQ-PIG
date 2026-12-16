@@ -84,7 +84,7 @@ Preset files (`.seqpig`) are kept in `~/Library/Application Support/SEQ-P/Preset
 
 14 acid patterns (Acid 1–9, Acid Sour 1–5) are installed into the presets folder the first time the plugin opens, tagged `factory`, `acid` / `acid sour` and `slide`. They load in **Legato** play mode, so every note overlaps the next and a mono/legato synth with glide slides between all of them. Where the original pattern has a slide, the note before the slide step also has a 115% gate; switch Play to **Poly** to hear only those marked slides. A long gate into the same pitch ties the notes, like a 303.
 
-Deleted factory presets don't come back. To reinstall them, delete the hidden `.factory-presets-v3` file in the presets folder.
+Deleted factory presets don't come back. To reinstall them, delete the hidden `.factory-presets-v4` file in the presets folder.
 
 ## Locking steps
 
@@ -97,3 +97,13 @@ The bottom track sends a MIDI CC. The track name shows the controller, e.g. **CC
 ## Hints
 
 Rest the mouse on any control for a hint about what it does and how to change it. Every rotate arrow, step cell, step number, box and label has its own hint. Untick **Hints** (bottom right) to turn them off; the setting is remembered for every SEQ-P (stored in `SEQ-P/settings.xml` next to the presets folder).
+
+### Generative modal presets
+
+16 presets (tags `generative`, `modal` and the mode) that keep changing while Live plays, always inside one mode: Dorian Drift, Dorian Pulse, Dorian Walk, Phrygian Dust, Phrygian Spiral, Phrygian Ritual, Lydian Glass, Lydian Bloom, Mixolydian Sun, Mixolydian Roll, Aeolian Rain, Aeolian Pulse, Ionian Garden, Ionian Bells, Locrian Shadow, Melodic Lift.
+
+- **Auto Regen** re-rolls them every 1–8 bars; each track's **CHANCE** sets how much it changes.
+- Regen picks notes by the scale's weights, so each mode's colour note comes up (Dorian's major 6th, Phrygian's ♭2, Lydian's ♯4, Mixolydian's ♭7, Aeolian's ♭6, Locrian's ♭5).
+- Tracks have different **LENGTH**s and **DIV**s, so they drift against each other.
+- Step 1 (and in some, step 9) is **locked** on the root note, so the mode stays anchored.
+- Hold one key: it's the root of the mode. Lock steps you like, or set Auto Regen to Off to freeze a variation.
