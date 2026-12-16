@@ -10,9 +10,9 @@ static juce::Colour laneColour (int l, float alpha = 1.0f)
 }
 
 // value text at the top-left of a step cell, with a faint shadow so it reads on bright bars
-static void drawCellValue (juce::Graphics& g, const juce::String& t, float x, float y, float w, float alpha)
+static void drawCellValue (juce::Graphics& g, const juce::String& t, float x, float y, float w, float alpha, float size = 10.5f)
 {
-    g.setFont (juce::FontOptions (10.5f, juce::Font::bold));
+    g.setFont (juce::FontOptions (size, juce::Font::bold));
     g.setColour (juce::Colours::black.withAlpha (0.55f * alpha));
     g.drawText (t, juce::Rectangle<float> (x + 1.0f, y + 1.0f, w, 13), juce::Justification::centredLeft);
     g.setColour (juce::Colours::white.withAlpha (0.95f * alpha));
@@ -85,7 +85,7 @@ static juce::String stepValueText (int l, int v)
 }
 
 // ------------------------------------------------------------------ CC curve (MSEG) drawing and editing
-float GridComponent::curveX (double x, int n) const { return LW + (float) (x * n - page * COLS) * cellW(); }
+float GridComponent::curveX (double x, int n) const { return LW + (float) (x * n) * cellW(); }
 float GridComponent::curveY (double v, float rowY, float rh) const { return rowY + rh - 2 - (float) (v / 127.0) * (rh - 5); }
 
 void GridComponent::drawCurve (juce::Graphics& g, const Pattern& snap, int lane, float y, float rh, float cw, int n) const
@@ -101,7 +101,7 @@ void GridComponent::drawCurve (juce::Graphics& g, const Pattern& snap, int lane,
     bool first = true;
     for (float px = xa; px <= xb + 0.5f; px += 1.0f)
     {
-        const double pos = page * COLS + (px - LW) / cw;
+        const double pos = (px - LW) / cw;
         const float py = curveY (played.value (pos / n), y, rh);
         if (first) { line.startNewSubPath (px, py); fill.startNewSubPath (px, y + rh - 2); fill.lineTo (px, py); first = false; }
         else { line.lineTo (px, py); fill.lineTo (px, py); }
@@ -114,7 +114,7 @@ void GridComponent::drawCurve (juce::Graphics& g, const Pattern& snap, int lane,
         juce::Path d; first = true;
         for (float px = xa; px <= xb + 0.5f; px += 2.0f)
         {
-            const double pos = page * COLS + (px - LW) / cw;
+            const double pos = (px - LW) / cw;
             const float py = curveY (drawn.value (pos / n), y, rh);
             if (first) { d.startNewSubPath (px, py); first = false; } else d.lineTo (px, py);
         }
@@ -160,7 +160,7 @@ int GridComponent::curvePointAt (int lane, float x, float y) const
 
 float GridComponent::curvePos (const Pattern& p, int lane, float x) const
 {
-    const double pos = page * COLS + (x - LW) / cellW();
+    const double pos = (x - LW) / cellW();
     return (float) juce::jlimit (0.0, 1.0, pos / juce::jmax (1, p.laneLen (lane)));
 }
 
@@ -196,10 +196,8 @@ juce::String GridComponent::getTooltip()
     {
         if (x < LW)
         {
-            for (int pg = 0; pg < 2; ++pg)
-                if (pageTab (pg).contains (x, y))
-                    return pg == 0 ? "Show steps 1-16." : "Show steps 17-32. Tracks play up to 32 steps when Len and their LENGTH are above 16.";
-            return "Page tabs (1-16 / 17-32; a green dot marks the page that is playing) and the lock row. Click a step number on the right to lock that step.";
+            return "The lock row. Click a step number on the right to lock that step."
+                   "\nThe grid shows 16 steps, or all 32 (half as wide) when a track plays more than 16 (Len and its LENGTH above 16).";
         }
         const int i = stepAtX (x);
         bool locked;
@@ -269,41 +267,35 @@ void GridComponent::paint (juce::Graphics& g)
     std::array<int, NL> pos {};
     for (int i = 0; i < NL; ++i) pos[(size_t) i] = proc.shownPos[(size_t) i].load();
     const bool running = proc.running.load();
+    updateCols (snap);
     const float W = (float) getWidth(), rh = rowH(), cw = cellW();
+    const float pad = narrow() ? 1.5f : 3.0f, valueSize = narrow() ? 7.5f : 10.5f;   // 32 steps: thinner margins, smaller numbers
 
     g.fillAll (juce::Colour::fromFloatRGBA (0.11f, 0.115f, 0.13f, 1.0f));
     g.setFont (juce::FontOptions (9.0f, juce::Font::bold));
     g.setColour (running ? juce::Colour (0xff80e680) : juce::Colour (0xff9999a6));
     g.drawText (running ? juce::String (juce::CharPointer_UTF8 ("\xe2\x96\xb6")) : juce::String(), 6, 0, 20, (int) HH, juce::Justification::centredLeft);
-    // page tabs: steps 1-16 / 17-32; a green dot marks the page that is playing
-    {
-        const int playPage = (running && pos[(size_t) L_ON] >= 0) ? pos[(size_t) L_ON] / COLS : -1;
-        for (int pg = 0; pg < 2; ++pg)
-        {
-            const auto r = pageTab (pg);
-            g.setColour (pg == page ? juce::Colour (0xff4a4a58) : juce::Colour (0xff2b2b33));
-            g.fillRoundedRectangle (r, 2.0f);
-            g.setFont (juce::FontOptions (8.5f, juce::Font::bold));
-            g.setColour (pg == page ? juce::Colours::white : juce::Colour (0xff9999a6));
-            g.drawText (pg == 0 ? "1-16" : "17-32", r, juce::Justification::centred);
-            if (pg == playPage) { g.setColour (juce::Colour (0xff80e680)); g.fillEllipse (r.getRight() - 5, r.getY() + 2, 3.0f, 3.0f); }
-        }
-    }
-
     // lock row label: "LOCK" + padlock, so it's clear the step numbers lock steps
     g.setFont (juce::FontOptions (8.0f, juce::Font::bold));
     g.setColour (juce::Colour (0xffc8a24a));
     g.drawText ("LOCK", juce::Rectangle<float> (LW - 44, 0, 28, HH), juce::Justification::centredRight);
     drawPadlock (g, { LW - 13, 3.0f, 7.0f, 8.5f }, juce::Colour (0xffc8a24a));
 
-    g.setFont (juce::FontOptions (9.0f, juce::Font::bold));
+    g.setFont (juce::FontOptions (narrow() ? 8.0f : 9.0f, juce::Font::bold));
     for (int c = 0; c < COLS; ++c)
     {
-        const int i = page * COLS + c;
+        const int i = c;
         const float x = LW + (float) c * cw;
         const bool locked = snap.lock[(size_t) i] != 0;
         const auto num = juce::String (i + 1);
-        if (locked)
+        if (locked && narrow())   // no room for the padlock: the gold box says it
+        {
+            g.setColour (juce::Colour::fromFloatRGBA (0.85f, 0.65f, 0.2f, 0.9f));
+            g.fillRoundedRectangle (x + 0.5f, 1.0f, cw - 1, HH - 2, 2.0f);
+            g.setColour (juce::Colour (0xff1c1d21));
+            g.drawText (num, juce::Rectangle<float> (x, 0, cw, HH), juce::Justification::centred);
+        }
+        else if (locked)
         {
             g.setColour (juce::Colour::fromFloatRGBA (0.85f, 0.65f, 0.2f, 0.9f));
             g.fillRoundedRectangle (x + 1, 1.0f, cw - 2, HH - 2, 2.0f);
@@ -395,52 +387,52 @@ void GridComponent::paint (juce::Graphics& g)
 
         for (int c = 0; c < COLS; ++c)
         {
-            const int i = page * COLS + c;
+            const int i = c;
             const float x0 = LW + (float) c * cw, alpha = i < n ? 1.0f : 0.25f;
             const int v = snap.eff (l, i);
             const float shade = i % 4 == 0 ? 0.8f : 1.0f;   // steps 1, 5, 9, 13... (the beats) a little darker
             g.setColour (juce::Colour::fromFloatRGBA (0.17f * shade, 0.17f * shade, 0.2f * shade, alpha)); g.fillRect (x0 + 1, y + 2, cw - 2, rh - 3);
             g.setColour (laneColour (l, alpha));
-            if (l == L_ON) { if (v > 0) { g.setColour (laneColour (l, 0.85f * alpha)); g.fillRect (x0 + 3, y + 4, cw - 6, rh - 7); } }
+            if (l == L_ON) { if (v > 0) { g.setColour (laneColour (l, 0.85f * alpha)); g.fillRect (x0 + pad, y + 4, cw - 2 * pad, rh - 7); } }
             else if (isCC (l)) {}                                // the CC curve is drawn over the whole row below
             else if (l == L_OCT)
             {
                 const float hh = (rh - 5) / 2 * (float) std::abs (v) / 3.0f;   // OCT is -3..+3
-                g.fillRect (x0 + 3, v >= 0 ? mid - hh : mid, cw - 6, juce::jmax (1.0f, hh));
-                drawCellValue (g, (v > 0 ? "+" : "") + juce::String (v), x0 + 3, y + 2, cw, alpha);   // same place as the note names
+                g.fillRect (x0 + pad, v >= 0 ? mid - hh : mid, cw - 2 * pad, juce::jmax (1.0f, hh));
+                drawCellValue (g, (v > 0 ? "+" : "") + juce::String (v), x0 + pad, y + 2, cw, alpha, valueSize);   // same place as the note names
             }
             else
             {
                 const float f = (float) (v - ln.min) / (float) (ln.max - ln.min), bh = juce::jmax (1.0f, (rh - 5) * f);
-                g.fillRect (x0 + 3, y + rh - 2 - bh, cw - 6, bh);
+                g.fillRect (x0 + pad, y + rh - 2 - bh, cw - 2 * pad, bh);
                 if (l == L_VEL)   // value top-left, like the note names
                 {
-                    drawCellValue (g, juce::String (v), x0 + 3, y + 2, cw, alpha);
+                    drawCellValue (g, juce::String (v), x0 + pad, y + 2, cw, alpha, valueSize);
                 }
                 if (l == L_PITCH)
                 {
                     static const char* names[] = { "C","C#","D","D#","E","F","F#","G","G#","A","A#","B","C" };
-                    drawCellValue (g, snap.P.mode == 0 ? names[juce::jlimit (0, 12, v)] : "-", x0 + 3, y + 2, cw, alpha);
+                    drawCellValue (g, snap.P.mode == 0 ? names[juce::jlimit (0, 12, v)] : "-", x0 + pad, y + 2, cw, alpha, valueSize);
                 }
             }
             if (! isCC (l) && snap.hasGen && snap.gen[(size_t) l][(size_t) i] != snap.base[(size_t) l][(size_t) i])
             { g.setColour (juce::Colours::white.withAlpha (0.6f)); g.fillRect (x0 + cw - 4, y + 3, 2.0f, 2.0f); }
         }
         if (isCC (l)) drawCurve (g, snap, l, y, rh, cw, n);
-        if (n > page * COLS && n <= page * COLS + COLS)      // end-of-track marker, if it's on this page
-        { g.setColour (juce::Colour (0xe6999ea6)); g.fillRect (LW + (float) (n - page * COLS) * cw - 1, y + 1, 2.0f, rh - 1); }
+        if (n <= COLS)      // end-of-track marker
+        { g.setColour (juce::Colour (0xe6999ea6)); g.fillRect (LW + (float) n * cw - 1, y + 1, 2.0f, rh - 1); }
         const int pp = pos[(size_t) l];
-        if (running && pp >= page * COLS && pp < page * COLS + COLS)
+        if (running && pp >= 0 && pp < COLS)
         {
             g.setColour (juce::Colours::white.withAlpha (0.85f));
-            g.drawRect (juce::Rectangle<float> (LW + (float) (pp - page * COLS) * cw + 1, y + 1.5f, cw - 2, rh - 2), 1.5f);
+            g.drawRect (juce::Rectangle<float> (LW + (float) pp * cw + 1, y + 1.5f, cw - 2, rh - 2), 1.5f);
         }
     }
     // value of the step under the mouse (also while dragging it)
     {
         const int hl = drag == Drag::Paint ? dragLane : hoverLane;
         const int hs = drag == Drag::Paint ? lastPaintStep : hoverStep;
-        if ((hl == L_ON || hl == L_GATE || hl == L_PROB) && hs >= page * COLS && hs < page * COLS + COLS)   // the others show values in the cells
+        if ((hl == L_ON || hl == L_GATE || hl == L_PROB) && hs >= 0 && hs < COLS)   // the others show values in the cells
         {
             static const char* names[] = { "C","C#","D","D#","E","F","F#","G","G#","A","A#","B","C+" };
             const int v = snap.eff (hl, hs);
@@ -454,7 +446,7 @@ void GridComponent::paint (juce::Graphics& g)
                 case L_PROB:  t = juce::String (v) + "%"; break;
                 default:      t = juce::String (v); break;
             }
-            const float x0 = LW + (float) (hs - page * COLS) * cw, y0 = HH + (float) rowOf (hl) * rh;
+            const float x0 = LW + (float) hs * cw, y0 = HH + (float) rowOf (hl) * rh;
             const auto box = juce::Rectangle<float> (x0 + 1, y0 + rh / 2 - 8, cw - 2, 16);
             g.setColour (juce::Colour (0xee1c1d21)); g.fillRoundedRectangle (box, 3.0f);
             g.setColour (laneColour (hl)); g.drawRoundedRectangle (box, 3.0f, 1.0f);
@@ -486,7 +478,6 @@ void GridComponent::mouseDown (const juce::MouseEvent& e)
     if (y < HH)
     {
         if (x >= LW) { const int st = stepAtX (x); p.lock[(size_t) st] = p.lock[(size_t) st] ? 0 : 1; }
-        else for (int pg = 0; pg < 2; ++pg) if (pageTab (pg).contains (x, y)) page = pg;
         repaint(); return;
     }
     const int l = laneAtY (y);
@@ -763,6 +754,20 @@ void GridComponent::applyShape (int c, int id)
     repaint();
 }
 
+void GridComponent::updateCols (const Pattern& p)
+{
+    int longest = 0;
+    for (int l = 0; l < NL; ++l) if (shown (l)) longest = juce::jmax (longest, p.laneLen (l));
+    COLS = longest > 16 ? 32 : 16;
+}
+
+int GridComponent::columns()
+{
+    const juce::SpinLock::ScopedLockType lk (proc.patternLock);
+    updateCols (proc.pattern);
+    return COLS;
+}
+
 void GridComponent::showStepMenu (int l, juce::Point<float> at)
 {
     juce::PopupMenu m;
@@ -915,7 +920,7 @@ SeqPigEditor::SeqPigEditor (SeqPigProcessor& p) : AudioProcessorEditor (&p), pro
     setupCombo (dir, "dir", "Direction every track plays in: Fwd (1 to 16), Bwd (16 to 1), Bounce (back and forth), or Random (any step).");
     setupCombo (scale, "scale", "Scale: the notes Regen picks from for the Pitch track (some notes weigh more and come up more often), and the notes Snap moves pitches to.");
     setupCombo (autoRegen, "autoregen", "Auto Regen: presses Regen for you at this interval while Live plays (e.g. every bar), so the pattern keeps evolving. Off = only when you press Regen. Locked steps are never changed.");
-    setupNumber (len, "len", "Len: master length, 1-32 steps (new patterns use 16). Every track loops after its own LENGTH or this value, whichever is shorter. Steps 17-32 are on the second page (tab 17-32 above the grid).");
+    setupNumber (len, "len", "Len: master length, 1-32 steps (new patterns use 16). Every track loops after its own LENGTH or this value, whichever is shorter. When a track plays more than 16 steps, the grid shows all 32 (half as wide).");
     setupNumber (swing, "swing", "Swing: delays every second step. 50% = straight, 66% = triplet feel, 75% = heavy shuffle.");
     setupNumber (velBlend, "velpct", "Vel%: how much the Vel track sets the note velocity. 100% = only the Vel track, 0% = only how hard you play the key, in between = a mix.");
     setupNumber (reset, "reset", "Reset: after this many steps every track jumps back to step 1 together, which lines up tracks with different lengths or dividers again. 0 = never.");

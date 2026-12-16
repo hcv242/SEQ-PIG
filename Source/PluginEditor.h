@@ -40,12 +40,12 @@ private:
     // top of the label-column boxes in a row: 22 high, sitting a little below centre to leave room for a caption
     static float boxTop (float rowY, float rh) { return rowY + rh / 2 - 10; }
     float rowH() const { return ((float) getHeight() - HH) / (float) numRows(); }
-    static constexpr int COLS = 16;                     // steps shown at once; two pages for 32 steps
-    int page = 0;                                       // 0 = steps 1-16, 1 = steps 17-32
+    int COLS = 16;                                      // steps shown: 32 (half as wide) when a track plays more than 16
+    void updateCols (const seqpig::Pattern&);
+    bool narrow() const { return COLS > 16; }
     int hoverLane = -1, hoverStep = -1;                 // step under the mouse (its value is shown)
     int lastPaintStep = -1;                             // step being drawn while dragging
-    static juce::Rectangle<float> pageTab (int pg) { return { 34.0f + (float) pg * 34.0f, 1.0f, 32.0f, HH - 2.0f }; }
-    int stepAtX (float x) const { return page * COLS + juce::jlimit (0, COLS - 1, (int) ((x - LW) / cellW())); }
+    int stepAtX (float x) const { return juce::jlimit (0, COLS - 1, (int) ((x - LW) / cellW())); }
     float cellW() const { return ((float) getWidth() - LW) / (float) COLS; }
     int valueAt (int lane, float y) const;
 
@@ -66,6 +66,7 @@ private:
 public:
     void applyShape (int cc, int menuId);               // what the curve menu does (public for tests)
     void applyStepMenu (int lane, int menuId);          // what a track's right-click menu does (public for tests)
+    int columns();                                      // 16 or 32 steps shown, for the current pattern
 private:
     void addCCTrack();
     void removeCCTrack (int cc);
