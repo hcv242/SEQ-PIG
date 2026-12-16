@@ -292,6 +292,30 @@ A16 all(int v) { A16 a; a.fill(v); return a; }
 
 const std::vector<StepPreset>& stepPresets(int lane) {
     static const std::vector<StepPreset> none;
+    static const std::vector<StepPreset> on = {
+        {"All on", all(1)},
+        {"All off", all(0)},
+        {"Four on the floor", rep4(1, 0, 0, 0)},
+        {"8ths", rep4(1, 0, 1, 0)},
+        {"Off-beats (house)", rep4(0, 0, 1, 0)},
+        {"Every other 16th, off", rep4(0, 1, 0, 1)},
+        {"Gallop", rep4(1, 0, 1, 1)},
+        {"Reverse gallop", rep4(1, 1, 0, 1)},
+        {"Backbeat (2 & 4)", hits({4, 12}, 1, 0)},
+        {"Half-time", hits({0, 8}, 1, 0)},
+        {"Tresillo 3-3-2", hits({0, 3, 6, 8, 11, 14}, 1, 0)},
+        {"Son clave 3-2", hits({0, 3, 6, 10, 12}, 1, 0)},
+        {"Rumba clave 3-2", hits({0, 3, 7, 10, 12}, 1, 0)},
+        {"Bossa nova", hits({0, 3, 6, 10, 13}, 1, 0)},
+        {"Dembow", hits({0, 3, 4, 6, 8, 11, 12, 14}, 1, 0)},
+        {"Dotted 8ths", hits({0, 3, 6, 9, 12, 15}, 1, 0)},
+        {"Acid 303", {{1, 0, 1, 1, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 0, 1}}},
+        {"Techno roll", {{1, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0}}},
+        {"Syncopated funk", {{1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 1, 0, 1, 0, 0, 1}}},
+        {"UK garage (2-step)", hits({0, 6, 10, 11}, 1, 0)},
+        {"Sparse", hits({0, 7, 10}, 1, 0)},
+        {"Fill at the end", fn([](int i) { return i < 12 ? (i % 4 == 0 ? 1 : 0) : 1; })},
+    };
     static const std::vector<StepPreset> pitch = {
         {"Root", all(0)},
         {"Octave bounce", rep4(0, 12, 0, 12)},
@@ -369,6 +393,7 @@ const std::vector<StepPreset>& stepPresets(int lane) {
         {"Decay (long to short)", ramp(100, 15)},
     };
     switch (lane) {
+        case L_ON: return on;
         case L_PITCH: return pitch;
         case L_OCT: return oct;
         case L_VEL: return vel;

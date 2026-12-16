@@ -161,11 +161,11 @@ int main() {
     }
     { // 6c. step presets and transpose (right-click menus)
         bool inRange = true; int count = 0;
-        for (int l : {L_PITCH, L_OCT, L_VEL, L_PROB, L_GATE}) {
+        for (int l : {L_ON, L_PITCH, L_OCT, L_VEL, L_PROB, L_GATE}) {
             CHECK(!stepPresets(l).empty(), (std::string("presets for ") + LANES[l].name).c_str());
             for (auto& sp : stepPresets(l)) { ++count; for (int v : sp.v) inRange &= v >= LANES[l].min && v <= LANES[l].max; }
         }
-        CHECK(inRange && stepPresets(L_ON).empty() && stepPresets(L_CC).empty(), "every step preset is within its track's range");
+        CHECK(inRange && !stepPresets(L_ON).empty() && stepPresets(L_CC).empty(), "every step preset is within its track's range (ON has rhythms, CC none)");
         std::printf("     (%d step presets)\n", count);
         Pattern p; p.hasGen = true;
         const auto before = p.base;

@@ -257,7 +257,7 @@ juce::String GridComponent::getTooltip()
                "\nCHANCE + Regen move the points' heights; Undo brings them back.";
     const int i = stepAtX (x);
     juce::String t = lane + ", step " + juce::String (i + 1) + ": " + stepValueText (l, snap.eff (l, i)) + ".\n";
-    if (l == L_ON) t << "Click to switch it on/off. Drag across steps to paint the same state.";
+    if (l == L_ON) t << "Click to switch it on/off. Drag across steps to paint the same state.\nRight-click for ready-made rhythms (and to lock this step).";
     else if (l == L_PITCH) t << "Click or drag up/down in the cell to set the value; drag across steps to draw. Shift-drag up/down scales the whole track."
                               "\nRight-click: Transpose up/down (1-12 semitones) and ready-made pitch patterns.";
     else if (! stepPresets (l).empty()) t << "Click or drag up/down in the cell to set the value; drag across steps to draw. Shift-drag up/down scales the whole track."
@@ -896,7 +896,7 @@ void GridComponent::applyStepAction (int st, int id)
 void GridComponent::showStepMenu (int l, juce::Point<float> at)
 {
     juce::PopupMenu m;
-    m.addSectionHeader (juce::String (LANES[(size_t) l].name).toUpperCase() + " steps");
+    m.addSectionHeader (juce::String (LANES[(size_t) l].name).toUpperCase() + (l == L_ON ? " rhythms" : " steps"));
     if (l == L_PITCH)
     {
         juce::PopupMenu up, down;
