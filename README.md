@@ -70,6 +70,8 @@ Settings and the pattern are saved with the Live set.
 
 ## Presets
 
+Factory preset names are scientific words (planets, moons, elements, particles, constellations, stars, minerals, places), followed by the note or chord from the original file name when there was one (e.g. *Hydra A*, *Barbados Bbm*). Use the **tags** to find a kind of preset.
+
 The preset browser is in the bottom-right corner, under the sequencer controls.
 
 - **Save**: type a name and tags (comma separated), then press Save. Using an existing name asks before replacing it.
@@ -82,9 +84,9 @@ Preset files (`.seqpig`) are kept in `~/Library/Application Support/SEQ-P/Preset
 
 ### Factory presets
 
-14 acid patterns (Acid 1–9, Acid Sour 1–5) are installed into the presets folder the first time the plugin opens, tagged `factory`, `acid` / `acid sour` and `slide`. They load in **Poly** play mode: where the original pattern has a slide, the note before the slide step has a 115% gate, so it overlaps the next note and a mono/legato synth with glide slides there (and only there). A long gate into the same pitch ties the notes, like a 303.
+14 acid patterns (tags `acid` / `acid sour`) are installed into the presets folder the first time the plugin opens, tagged `factory`, `acid` / `acid sour` and `slide`. They load in **Poly** play mode: where the original pattern has a slide, the note before the slide step has a 115% gate, so it overlaps the next note and a mono/legato synth with glide slides there (and only there). A long gate into the same pitch ties the notes, like a 303.
 
-Deleted factory presets don't come back. To reinstall them, delete the hidden `.factory-presets-v7` file in the presets folder.
+Deleted factory presets don't come back. To reinstall them, delete the hidden `.factory-presets-v8` file in the presets folder.
 
 ## Locking steps
 
@@ -100,7 +102,7 @@ Rest the mouse on any control for a hint about what it does and how to change it
 
 ### Generative modal presets
 
-16 presets (tags `generative`, `modal` and the mode) that keep changing while Live plays, always inside one mode: Dorian Drift, Dorian Pulse, Dorian Walk, Phrygian Dust, Phrygian Spiral, Phrygian Ritual, Lydian Glass, Lydian Bloom, Mixolydian Sun, Mixolydian Roll, Aeolian Rain, Aeolian Pulse, Ionian Garden, Ionian Bells, Locrian Shadow, Melodic Lift.
+16 presets (tags `generative`, `modal` and the mode: dorian, phrygian, lydian, mixolydian, aeolian, ionian, locrian, melodic minor) that keep changing while Live plays, always inside one mode.
 
 - **Auto Regen** re-rolls them every 1–8 bars; each track's **CHANCE** sets how much it changes.
 - Regen picks notes by the scale's weights, so each mode's colour note comes up (Dorian's major 6th, Phrygian's ♭2, Lydian's ♯4, Mixolydian's ♭7, Aeolian's ♭6, Locrian's ♭5).
@@ -119,7 +121,7 @@ Tracks can be up to 32 steps. New patterns use 16. Raise **Len** (right panel) a
 
 ### Bassline presets (from MIDI)
 
-684 basslines converted from MIDI files (tags `bassline`, the pack and folder names, and `slide`). Names are the file names without "ASS002_", "bpm" and with spaces for "_". Each one:
+638 basslines converted from MIDI files (tags `bassline`, the pack and folder names, and `slide`). Exact duplicates were removed (their tags were merged into the copy that was kept). Each one:
 
 - starts at the bar where the line begins and uses its first 32 steps (16 if it fits in one bar);
 - keeps the notes exactly as written (Scale **Chromatic**, **Snap off**), one octave below the key in its file name: hold that key and it plays an octave lower than the MIDI file;
