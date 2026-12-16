@@ -81,15 +81,15 @@ int main() {
         m.go((long long)(STEP * 3.5), {{0, {60, 100}}, {(long long)(STEP * 3.5) - 1, {60, 0}}}, stopped);
         int maxPoly = 0, cur = 0; for (auto& x : m.out) { cur += x.vel ? 1 : -1; maxPoly = std::max(maxPoly, cur); }
         CHECK(maxPoly == 1 && balanced(m.out), "Mono: long gates never overlap, one note at a time");
-        Run p; plain(p.pat); p.pat.P.scale = 0; p.pat.P.playmode = 0; p.pat.base[L_GATE].fill(250);
+        Run p; plain(p.pat); p.pat.P.scale = 0; p.pat.P.playmode = 0; p.pat.base[L_GATE].fill(200);
         p.go((long long)(STEP * 4), {{0, {60, 100}}, {(long long)(STEP * 4) - 1, {60, 0}}}, stopped);
         int mp = 0; cur = 0; for (auto& x : p.out) { cur += x.vel ? 1 : -1; mp = std::max(mp, cur); }
-        CHECK(mp >= 3 && balanced(p.out), "Poly: long gates overlap, all notes released at the end");
+        CHECK(mp >= 2 && balanced(p.out), "Poly: long gates overlap, all notes released at the end");
     }
     { // 5. same pitch repeated with long gates: never doubled, never stuck
-        Run r; r.pat.amt.fill(0); r.pat.clearPattern(); r.pat.P.playmode = 0; r.pat.base[L_GATE].fill(300);
+        Run r; r.pat.amt.fill(0); r.pat.clearPattern(); r.pat.P.playmode = 0; r.pat.base[L_GATE].fill(200);
         r.go((long long)(STEP * 6), {{0, {60, 100}}, {(long long)(STEP * 6) - 1, {60, 0}}}, stopped);
-        CHECK(balanced(r.out), "repeated pitch with 300% gate: no doubled or stuck notes");
+        CHECK(balanced(r.out), "repeated pitch with 200% gate: no doubled or stuck notes");
     }
     { // 6. swing, velocity blend, probability 0 steps
         Run r; plain(r.pat); r.pat.P.scale = 0; r.pat.P.playmode = 0; r.pat.P.swing = 75; r.pat.P.velpct = 50;

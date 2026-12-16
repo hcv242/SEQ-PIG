@@ -36,7 +36,7 @@ static juce::String laneAbout (int l)
     {
         case L_ON:    return "On: which steps play a note. A step that is off stays silent whatever the other tracks say.";
         case L_PITCH: return "Pitch: the note of each step, 0-12 semitones above the key you hold (Seq mode). With Snap on it is moved to the nearest note of the Scale.";
-        case L_GATE:  return "Gate: how long each note lasts, in % of a step (5-400%). Over 100% the note overlaps the next one, which makes a mono/legato synth glide.";
+        case L_GATE:  return "Gate: how long each note lasts, in % of a step (5-200%). Over 100% the note overlaps the next one, which makes a mono/legato synth glide.";
         case L_OCT:   return "Oct: moves each step's note up or down by whole octaves (-2 to +2).";
         case L_VEL:   return "Vel: the velocity of each step's note (1-127). Vel% on the right mixes it with the velocity you play.";
         case L_PROB:  return "Prob: the chance (0-100%) that each step plays. 100% = always, 50% = half of the time.";
