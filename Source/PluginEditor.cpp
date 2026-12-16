@@ -187,9 +187,9 @@ void GridComponent::paint (juce::Graphics& g)
             const int ci = ccIndex();
             g.setColour (ci == 0 ? laneColour (l, 0.55f) : laneColour (l));
             g.drawFittedText (ci == 0 ? juce::String ("CC OFF") : "CC " + juce::String (ci - 1),
-                              juce::Rectangle<float> (5, bt, RX - 6, 22).toNearestInt(), juce::Justification::centredLeft, 1, 0.75f);
+                              juce::Rectangle<float> (3, bt, RX - 4, 22).toNearestInt(), juce::Justification::centredLeft, 1, 0.75f);
         }
-        else g.drawFittedText (juce::String (ln.name).toUpperCase(), juce::Rectangle<float> (6, bt, RX - 6, 22).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+        else g.drawFittedText (juce::String (ln.name).toUpperCase(), juce::Rectangle<float> (4, bt, RX - 4, 22).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
         // captions above the boxes
         {
             g.setFont (juce::FontOptions (7.0f, juce::Font::bold));
