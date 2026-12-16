@@ -15,7 +15,7 @@
 
 namespace seqpig {
 
-constexpr int NSTEPS = 16;
+constexpr int NSTEPS = 32;   // max steps per track; new patterns use 16 (Len / LENGTH)
 constexpr int NL = 7;
 enum Lane { L_ON = 0, L_PITCH, L_OCT, L_VEL, L_PROB, L_GATE, L_CC };
 

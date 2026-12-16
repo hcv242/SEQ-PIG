@@ -39,7 +39,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout SeqPigProcessor::createLayou
     p.push_back (std::make_unique<AudioParameterChoice> (ParameterID { "playmode", 1 }, "Play Mode", toArray (PLAY_NAMES), 2));
     p.push_back (std::make_unique<AudioParameterChoice> (ParameterID { "rate", 1 }, "Rate", toArray (RATE_NAMES), 4));
     p.push_back (std::make_unique<AudioParameterChoice> (ParameterID { "dir", 1 }, "Direction", toArray (DIR_NAMES), 0));
-    p.push_back (std::make_unique<AudioParameterInt> (ParameterID { "len", 1 }, "Length", 1, 16, 16));
+    p.push_back (std::make_unique<AudioParameterInt> (ParameterID { "len", 1 }, "Length", 1, seqpig::NSTEPS, 16));
     p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { "swing", 1 }, "Swing", NormalisableRange<float> (50.0f, 75.0f, 1.0f), 50.0f,
                                                         AudioParameterFloatAttributes().withLabel ("%")));
     p.push_back (std::make_unique<AudioParameterFloat> (ParameterID { "velpct", 1 }, "Vel Blend", NormalisableRange<float> (0.0f, 100.0f, 1.0f), 100.0f,

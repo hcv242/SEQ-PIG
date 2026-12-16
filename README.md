@@ -107,3 +107,19 @@ Rest the mouse on any control for a hint about what it does and how to change it
 - Tracks have different **LENGTH**s and **DIV**s, so they drift against each other.
 - Step 1 (and in some, step 9) is **locked** on the root note, so the mode stays anchored.
 - Hold one key: it's the root of the mode. Lock steps you like, or set Auto Regen to Off to freeze a variation.
+
+## 32 steps
+
+Tracks can be up to 32 steps. New patterns use 16. Raise **Len** (right panel) and each track's **LENGTH** to use more. The grid shows 16 steps at a time: click **1-16** / **17-32** above the track names; a green dot marks the page that is playing.
+
+### Bassline presets (from MIDI)
+
+684 basslines converted from MIDI files (tags `bassline`, the pack and folder names, and `slide`). Each one:
+
+- starts at the bar where the line begins and uses its first 32 steps (16 if it fits in one bar);
+- keeps the notes exactly as written (Scale **Chromatic**, **Snap off**), relative to the key in its file name: hold that key to hear it in its original key;
+- plays in **Poly**, so slides work like in the originals: where two notes overlap, the first note's gate reaches just past the start of the next, and a mono/legato synth with glide slides there (and only there);
+- holds notes longer than 2 steps as ties (the same pitch on the next steps, overlapping);
+- has no randomness (CHANCE 0, Auto Regen Off).
+
+The chord pads (AS MICRO HOUSE/Pad) were left out: SEQ-P plays one note per step.

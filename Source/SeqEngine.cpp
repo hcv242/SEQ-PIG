@@ -261,7 +261,7 @@ bool Pattern::setState(const std::vector<double>& a) {
     for (int l = 0; l < NL; ++l) for (int i = 0; i < NSTEPS; ++i) gen[l][i] = (int)a[k++];
     for (int l = 0; l < NL; ++l) amt[l] = (int)a[k++];
     for (int l = 0; l < NL; ++l) div[l] = std::max(1, (int)a[k++]);
-    for (int l = 0; l < NL; ++l) llen[l] = clampi((int)a[k++], 1, 16);
+    for (int l = 0; l < NL; ++l) llen[l] = clampi((int)a[k++], 1, NSTEPS);
     for (int i = 0; i < NSTEPS; ++i) lock[i] = (int)a[k++];
     if (k < a.size()) P.autoregen = clampi((int)a[k++], 0, (int)REGEN_TICKS.size() - 1);
     hist.clear(); fut.clear();
@@ -330,7 +330,11 @@ void Scheduler::playStep(long long t, double atAbs, const HostInfo& h) {
         bool tie = false;
         if (offId[note])
             for (const auto& p : pend)
-                if (p.id == offId[note] && p.at > on) { tie = true; break; }
+                if (p.id == offId[note] && p.at > on + sr * 0.001) { tie = true; break; }   // a real overlap, not just touching
+        // Notes that only touch must not overlap: a release due within 1 ms after this note starts
+        // (timing rounding) is moved to the same moment, and releases go before starts.
+        for (auto& p : pend)
+            if (!p.cc && p.vel == 0 && p.note != note && p.at > on && p.at <= on + sr * 0.001) p.at = on;
         if (! tie) schedule(on, note, vel);
         scheduleOff(on + len, note);
         return;

@@ -31,7 +31,11 @@ private:
     // top of the label-column boxes in a row: 22 high, sitting a little below centre to leave room for a caption
     static float boxTop (float rowY, float rh) { return rowY + rh / 2 - 10; }
     float rowH() const { return ((float) getHeight() - HH) / (float) seqpig::NL; }
-    float cellW() const { return ((float) getWidth() - LW) / (float) seqpig::NSTEPS; }
+    static constexpr int COLS = 16;                     // steps shown at once; two pages for 32 steps
+    int page = 0;                                       // 0 = steps 1-16, 1 = steps 17-32
+    static juce::Rectangle<float> pageTab (int pg) { return { 34.0f + (float) pg * 34.0f, 1.0f, 32.0f, HH - 2.0f }; }
+    int stepAtX (float x) const { return page * COLS + juce::jlimit (0, COLS - 1, (int) ((x - LW) / cellW())); }
+    float cellW() const { return ((float) getWidth() - LW) / (float) COLS; }
     int valueAt (int lane, float y) const;
 
     enum class Drag { None, Paint, Amount, Div, LaneLen, Scale, CCNum };

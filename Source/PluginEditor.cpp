@@ -80,8 +80,14 @@ juce::String GridComponent::getTooltip()
 
     if (y < HH)   // lock row
     {
-        if (x < LW) return "Lock row. Click a step number on the right to lock that step.";
-        const int i = juce::jlimit (0, NSTEPS - 1, (int) ((x - LW) / cellW()));
+        if (x < LW)
+        {
+            for (int pg = 0; pg < 2; ++pg)
+                if (pageTab (pg).contains (x, y))
+                    return pg == 0 ? "Show steps 1-16." : "Show steps 17-32. Tracks play up to 32 steps when Len and their LENGTH are above 16.";
+            return "Page tabs (1-16 / 17-32; a green dot marks the page that is playing) and the lock row. Click a step number on the right to lock that step.";
+        }
+        const int i = stepAtX (x);
         bool locked;
         { const juce::SpinLock::ScopedLockType lk (proc.patternLock); locked = proc.pattern.lock[(size_t) i] != 0; }
         return "Step " + juce::String (i + 1) + (locked ? " is LOCKED (padlock)." : " is unlocked.")
@@ -120,7 +126,7 @@ juce::String GridComponent::getTooltip()
         return lane + " length: " + juce::String (snap.llen[(size_t) l]) + " steps. This track loops after this many steps, so tracks with "
                "different lengths drift against each other. Len on the right caps every track.\nClick for a menu, drag up/down or scroll to change.";
 
-    const int i = juce::jlimit (0, NSTEPS - 1, (int) ((x - LW) / cellW()));
+    const int i = stepAtX (x);
     juce::String t = lane + ", step " + juce::String (i + 1) + ": " + stepValueText (l, snap.eff (l, i)) + ".\n";
     if (l == L_ON) t << "Click to switch it on/off. Drag across steps to paint the same state.";
     else           t << "Click or drag up/down in the cell to set the value; drag across steps to draw. Shift-drag up/down scales the whole track.";
@@ -141,7 +147,21 @@ void GridComponent::paint (juce::Graphics& g)
     g.fillAll (juce::Colour::fromFloatRGBA (0.11f, 0.115f, 0.13f, 1.0f));
     g.setFont (juce::FontOptions (9.0f, juce::Font::bold));
     g.setColour (running ? juce::Colour (0xff80e680) : juce::Colour (0xff9999a6));
-    g.drawText (running ? juce::String (juce::CharPointer_UTF8 ("\xe2\x96\xb6 RUN")) : juce::String ("STEPS"), 6, 0, 100, (int) HH, juce::Justification::centredLeft);
+    g.drawText (running ? juce::String (juce::CharPointer_UTF8 ("\xe2\x96\xb6")) : juce::String(), 6, 0, 20, (int) HH, juce::Justification::centredLeft);
+    // page tabs: steps 1-16 / 17-32; a green dot marks the page that is playing
+    {
+        const int playPage = (running && pos[(size_t) L_ON] >= 0) ? pos[(size_t) L_ON] / COLS : -1;
+        for (int pg = 0; pg < 2; ++pg)
+        {
+            const auto r = pageTab (pg);
+            g.setColour (pg == page ? juce::Colour (0xff4a4a58) : juce::Colour (0xff2b2b33));
+            g.fillRoundedRectangle (r, 2.0f);
+            g.setFont (juce::FontOptions (8.5f, juce::Font::bold));
+            g.setColour (pg == page ? juce::Colours::white : juce::Colour (0xff9999a6));
+            g.drawText (pg == 0 ? "1-16" : "17-32", r, juce::Justification::centred);
+            if (pg == playPage) { g.setColour (juce::Colour (0xff80e680)); g.fillEllipse (r.getRight() - 5, r.getY() + 2, 3.0f, 3.0f); }
+        }
+    }
 
     // lock row label: "LOCK" + padlock, so it's clear the step numbers lock steps
     g.setFont (juce::FontOptions (8.0f, juce::Font::bold));
@@ -150,9 +170,10 @@ void GridComponent::paint (juce::Graphics& g)
     drawPadlock (g, { LW - 13, 3.0f, 7.0f, 8.5f }, juce::Colour (0xffc8a24a));
 
     g.setFont (juce::FontOptions (9.0f, juce::Font::bold));
-    for (int i = 0; i < NSTEPS; ++i)
+    for (int c = 0; c < COLS; ++c)
     {
-        const float x = LW + (float) i * cw;
+        const int i = page * COLS + c;
+        const float x = LW + (float) c * cw;
         const bool locked = snap.lock[(size_t) i] != 0;
         const auto num = juce::String (i + 1);
         if (locked)
@@ -233,9 +254,10 @@ void GridComponent::paint (juce::Graphics& g)
         smallBox (DX, DW, snap.div[(size_t) l] > 1 ? "/" + juce::String (snap.div[(size_t) l]) : juce::String ("x1"), juce::Colour (0xffb3b3bf));
         smallBox (NX, NW, juce::String (snap.llen[(size_t) l]), juce::Colour (0xfff2d966));
 
-        for (int i = 0; i < NSTEPS; ++i)
+        for (int c = 0; c < COLS; ++c)
         {
-            const float x0 = LW + (float) i * cw, alpha = i < n ? 1.0f : 0.25f;
+            const int i = page * COLS + c;
+            const float x0 = LW + (float) c * cw, alpha = i < n ? 1.0f : 0.25f;
             const int v = snap.eff (l, i);
             g.setColour (juce::Colour::fromFloatRGBA (0.17f, 0.17f, 0.2f, alpha)); g.fillRect (x0 + 1, y + 2, cw - 2, rh - 3);
             g.setColour (laneColour (l, alpha));
@@ -269,11 +291,13 @@ void GridComponent::paint (juce::Graphics& g)
             if (snap.hasGen && snap.gen[(size_t) l][(size_t) i] != snap.base[(size_t) l][(size_t) i])
             { g.setColour (juce::Colours::white.withAlpha (0.6f)); g.fillRect (x0 + cw - 4, y + 3, 2.0f, 2.0f); }
         }
-        g.setColour (juce::Colour (0xe6999ea6)); g.fillRect (LW + (float) n * cw - 1, y + 1, 2.0f, rh - 1);
-        if (running && pos[(size_t) l] >= 0)
+        if (n > page * COLS && n <= page * COLS + COLS)      // end-of-track marker, if it's on this page
+        { g.setColour (juce::Colour (0xe6999ea6)); g.fillRect (LW + (float) (n - page * COLS) * cw - 1, y + 1, 2.0f, rh - 1); }
+        const int pp = pos[(size_t) l];
+        if (running && pp >= page * COLS && pp < page * COLS + COLS)
         {
             g.setColour (juce::Colours::white.withAlpha (0.85f));
-            g.drawRect (juce::Rectangle<float> (LW + (float) pos[(size_t) l] * cw + 1, y + 1.5f, cw - 2, rh - 2), 1.5f);
+            g.drawRect (juce::Rectangle<float> (LW + (float) (pp - page * COLS) * cw + 1, y + 1.5f, cw - 2, rh - 2), 1.5f);
         }
     }
     if (snap.P.mode == 1)
@@ -298,7 +322,8 @@ void GridComponent::mouseDown (const juce::MouseEvent& e)
     drag = Drag::None; moved = false;
     if (y < HH)
     {
-        if (x >= LW) { int s = (int) ((x - LW) / cellW()); if (s >= 0 && s < NSTEPS) p.lock[(size_t) s] = p.lock[(size_t) s] ? 0 : 1; }
+        if (x >= LW) { const int st = stepAtX (x); p.lock[(size_t) st] = p.lock[(size_t) st] ? 0 : 1; }
+        else for (int pg = 0; pg < 2; ++pg) if (pageTab (pg).contains (x, y)) page = pg;
         repaint(); return;
     }
     const int l = laneAtRow (juce::jlimit (0, NL - 1, (int) ((y - HH) / rowH())));
@@ -314,7 +339,7 @@ void GridComponent::mouseDown (const juce::MouseEvent& e)
         else { drag = Drag::LaneLen; startY = y; startVal = p.llen[(size_t) l]; }
         repaint(); return;
     }
-    const int i = juce::jlimit (0, NSTEPS - 1, (int) ((x - LW) / cellW()));
+    const int i = stepAtX (x);
     if (e.mods.isShiftDown() && l != L_ON)
     {
         for (int j = 0; j < NSTEPS; ++j) orig[(size_t) j] = p.eff (l, j);
@@ -357,7 +382,7 @@ void GridComponent::mouseDrag (const juce::MouseEvent& e)
             break;
         case Drag::LaneLen:
             if (std::abs (y - startY) > 2) moved = true;
-            if (moved) p.llen[(size_t) l] = juce::jlimit (1, 16, (int) std::lround (startVal + (startY - y) / 6));
+            if (moved) p.llen[(size_t) l] = juce::jlimit (1, NSTEPS, (int) std::lround (startVal + (startY - y) / 6));
             break;
         case Drag::Scale:
         {
@@ -369,7 +394,7 @@ void GridComponent::mouseDrag (const juce::MouseEvent& e)
         case Drag::Paint:
             if (x >= LW)
             {
-                const int i = juce::jlimit (0, NSTEPS - 1, (int) ((x - LW) / cellW()));
+                const int i = stepAtX (x);
                 const float top = HH + (float) rowOf (l) * rowH();
                 p.setStep (l, i, l == L_ON ? paintVal : valueAt (l, juce::jlimit (top, top + rowH(), y)));
             }
@@ -400,7 +425,7 @@ void GridComponent::showLaneMenu (int l, bool divider)
       cur = divider ? proc.pattern.div[(size_t) l] : proc.pattern.llen[(size_t) l]; }
     juce::PopupMenu m;
     m.addSectionHeader (juce::String (LANES[(size_t) l].name) + (divider ? ": advance every..." : ": lane length"));
-    for (int v = 1; v <= 16; ++v)
+    for (int v = 1; v <= (divider ? 16 : NSTEPS); ++v)
         m.addItem (v, divider ? (v == 1 ? juce::String ("x1  (every step)") : "/" + juce::String (v) + "  (every " + juce::String (v) + " steps)")
                               : juce::String (v) + (v == 1 ? " step" : " steps"),
                    true, v == cur);
@@ -474,7 +499,7 @@ void GridComponent::mouseWheelMove (const juce::MouseEvent& e, const juce::Mouse
         auto& p = proc.pattern;
         if (x < AX + AW + 1)          p.amt[(size_t) l]  = juce::jlimit (0, 100, p.amt[(size_t) l] + d * 5);
         else if (x < DX + DW + 1.5f)  p.div[(size_t) l]  = juce::jlimit (1, 16, p.div[(size_t) l] + d);
-        else                          p.llen[(size_t) l] = juce::jlimit (1, 16, p.llen[(size_t) l] + d);
+        else                          p.llen[(size_t) l] = juce::jlimit (1, NSTEPS, p.llen[(size_t) l] + d);
     }
     repaint();
 }
@@ -527,7 +552,7 @@ SeqPigEditor::SeqPigEditor (SeqPigProcessor& p) : AudioProcessorEditor (&p), pro
     setupCombo (dir, "dir", "Direction every track plays in: Fwd (1 to 16), Bwd (16 to 1), Bounce (back and forth), or Random (any step).");
     setupCombo (scale, "scale", "Scale: the notes Regen picks from for the Pitch track (some notes weigh more and come up more often), and the notes Snap moves pitches to.");
     setupCombo (autoRegen, "autoregen", "Auto Regen: presses Regen for you at this interval while Live plays (e.g. every bar), so the pattern keeps evolving. Off = only when you press Regen. Locked steps are never changed.");
-    setupNumber (len, "len", "Len: master length, 1-16 steps. Every track loops after its own LENGTH or this value, whichever is shorter.");
+    setupNumber (len, "len", "Len: master length, 1-32 steps (new patterns use 16). Every track loops after its own LENGTH or this value, whichever is shorter. Steps 17-32 are on the second page (tab 17-32 above the grid).");
     setupNumber (swing, "swing", "Swing: delays every second step. 50% = straight, 66% = triplet feel, 75% = heavy shuffle.");
     setupNumber (velBlend, "velpct", "Vel%: how much the Vel track sets the note velocity. 100% = only the Vel track, 0% = only how hard you play the key, in between = a mix.");
     setupNumber (reset, "reset", "Reset: after this many steps every track jumps back to step 1 together, which lines up tracks with different lengths or dividers again. 0 = never.");

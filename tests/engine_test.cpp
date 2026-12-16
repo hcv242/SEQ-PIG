@@ -124,6 +124,26 @@ int main() {
         bool anyCC = false; for (auto& m : off.out) if (m.cc) anyCC = true;
         CHECK(!anyCC, "CC: nothing is sent while the CC number is Off");
     }
+    { // 7. Poly: a 100% note followed by the same pitch is played again (not tied); touching notes never overlap
+        Run r; plain(r.pat); r.pat.P.playmode = 0; r.pat.base[L_ON].fill(1); r.pat.base[L_PITCH].fill(0); r.pat.base[L_GATE].fill(100);
+        r.pat.gen = r.pat.base;
+        r.go((long long)(STEP * 8), {{0, {60, 100}}}, stopped);
+        int onsN = 0; for (auto& m : r.out) if (m.vel) ++onsN;
+        CHECK(onsN >= 7, "Poly: same pitch with 100% gate is retriggered every step");
+        Run t; plain(t.pat); t.pat.P.playmode = 0; t.pat.P.scale = 0; t.pat.P.snap = false; t.pat.base[L_ON].fill(1); t.pat.base[L_GATE].fill(100);
+        for (int i = 0; i < NSTEPS; ++i) t.pat.base[L_PITCH][i] = i % 2 ? 7 : 0;
+        t.pat.gen = t.pat.base;
+        t.go((long long)(STEP * 8), {{0, {60, 100}}}, stopped);
+        int cur = 0, mx = 0; for (auto& m : t.out) { cur += m.vel ? 1 : -1; mx = std::max(mx, cur); }
+        CHECK(mx == 1, "Poly: notes that only touch (100% gate) never overlap, so no accidental slides");
+    }
+    { // 8. 32 steps: tracks longer than 16 steps play steps 17-32
+        Run r; plain(r.pat); r.pat.P.len = 32; for (auto& v : r.pat.llen) v = 32;
+        r.pat.base[L_ON].fill(0); r.pat.base[L_ON][20] = 1; r.pat.gen = r.pat.base;
+        r.go((long long)(STEP * 32), {{0, {60, 100}}}, stopped);
+        int n = 0; for (auto& m : r.out) if (m.vel) ++n;
+        CHECK(n == 1, "32 steps: step 21 plays once per 32-step loop");
+    }
     std::printf("\n%s (%d failure%s)\n", fails ? "SOME TESTS FAILED" : "ALL TESTS PASSED", fails, fails == 1 ? "" : "s");
     return fails ? 1 : 0;
 }
