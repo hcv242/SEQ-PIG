@@ -284,9 +284,9 @@ void GridComponent::paint (juce::Graphics& g)
                 if (l == L_PITCH)
                 {
                     static const char* names[] = { "C","C#","D","D#","E","F","F#","G","G#","A","A#","B","C" };
-                    g.setColour (juce::Colours::white.withAlpha (0.85f * alpha));
-                    g.setFont (juce::FontOptions (8.0f));
-                    g.drawText (snap.P.mode == 0 ? names[juce::jlimit (0, 12, v)] : "-", juce::Rectangle<float> (x0 + 3, y + 2, cw, 10), juce::Justification::centredLeft);
+                    g.setColour (juce::Colours::white.withAlpha (0.92f * alpha));
+                    g.setFont (juce::FontOptions (10.5f, juce::Font::bold));
+                    g.drawText (snap.P.mode == 0 ? names[juce::jlimit (0, 12, v)] : "-", juce::Rectangle<float> (x0 + 3, y + 2, cw, 13), juce::Justification::centredLeft);
                 }
             }
             if (snap.hasGen && snap.gen[(size_t) l][(size_t) i] != snap.base[(size_t) l][(size_t) i])
