@@ -37,7 +37,7 @@ static juce::String laneAbout (int l)
         case L_ON:    return "On: which steps play a note. A step that is off stays silent whatever the other tracks say.";
         case L_PITCH: return "Pitch: the note of each step, 0-12 semitones above the key you hold (Seq mode). With Snap on it is moved to the nearest note of the Scale.";
         case L_GATE:  return "Gate: how long each note lasts, in % of a step (5-200%). Over 100% the note overlaps the next one, which makes a mono/legato synth glide.";
-        case L_OCT:   return "Oct: moves each step's note up or down by whole octaves (-2 to +2).";
+        case L_OCT:   return "Oct: moves each step's note up or down by whole octaves (-3 to +3).";
         case L_VEL:   return "Vel: the velocity of each step's note (1-127). Vel% on the right mixes it with the velocity you play.";
         case L_PROB:  return "Prob: the chance (0-100%) that each step plays. 100% = always, 50% = half of the time.";
         case L_CC:    return "CC: the MIDI CC value of each step (0-127), sent on every step of this track when it changes, whether a note plays or not.";
@@ -264,7 +264,7 @@ void GridComponent::paint (juce::Graphics& g)
             if (l == L_ON) { if (v > 0) { g.setColour (laneColour (l, 0.85f * alpha)); g.fillRect (x0 + 3, y + 4, cw - 6, rh - 7); } }
             else if (l == L_OCT)
             {
-                const float hh = (rh - 5) / 2 * (float) std::abs (v) / 2.0f;
+                const float hh = (rh - 5) / 2 * (float) std::abs (v) / 3.0f;   // OCT is -3..+3
                 g.fillRect (x0 + 3, v >= 0 ? mid - hh : mid, cw - 6, juce::jmax (1.0f, hh));
                 g.setColour (juce::Colours::white.withAlpha (0.8f * alpha));
                 g.setFont (juce::FontOptions (8.0f));

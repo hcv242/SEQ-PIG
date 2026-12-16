@@ -82,9 +82,9 @@ Preset files (`.seqpig`) are kept in `~/Library/Application Support/SEQ-P/Preset
 
 ### Factory presets
 
-14 acid patterns (Acid 1–9, Acid Sour 1–5) are installed into the presets folder the first time the plugin opens, tagged `factory`, `acid` / `acid sour` and `slide`. They load in **Legato** play mode, so every note overlaps the next and a mono/legato synth with glide slides between all of them. Where the original pattern has a slide, the note before the slide step also has a 115% gate; switch Play to **Poly** to hear only those marked slides. A long gate into the same pitch ties the notes, like a 303.
+14 acid patterns (Acid 1–9, Acid Sour 1–5) are installed into the presets folder the first time the plugin opens, tagged `factory`, `acid` / `acid sour` and `slide`. They load in **Poly** play mode: where the original pattern has a slide, the note before the slide step has a 115% gate, so it overlaps the next note and a mono/legato synth with glide slides there (and only there). A long gate into the same pitch ties the notes, like a 303.
 
-Deleted factory presets don't come back. To reinstall them, delete the hidden `.factory-presets-v4` file in the presets folder.
+Deleted factory presets don't come back. To reinstall them, delete the hidden `.factory-presets-v6` file in the presets folder.
 
 ## Locking steps
 
@@ -114,10 +114,10 @@ Tracks can be up to 32 steps. New patterns use 16. Raise **Len** (right panel) a
 
 ### Bassline presets (from MIDI)
 
-684 basslines converted from MIDI files (tags `bassline`, the pack and folder names, and `slide`). Each one:
+684 basslines converted from MIDI files (tags `bassline`, the pack and folder names, and `slide`). Names are the file names without "ASS002_", "bpm" and with spaces for "_". Each one:
 
 - starts at the bar where the line begins and uses its first 32 steps (16 if it fits in one bar);
-- keeps the notes exactly as written (Scale **Chromatic**, **Snap off**), relative to the key in its file name: hold that key to hear it in its original key;
+- keeps the notes exactly as written (Scale **Chromatic**, **Snap off**), one octave below the key in its file name: hold that key and it plays an octave lower than the MIDI file;
 - plays in **Poly**, so slides work like in the originals: where two notes overlap, the first note's gate reaches just past the start of the next, and a mono/legato synth with glide slides there (and only there);
 - holds notes longer than 2 steps as ties (the same pitch on the next steps, overlapping);
 - has no randomness (CHANCE 0, Auto Regen Off).

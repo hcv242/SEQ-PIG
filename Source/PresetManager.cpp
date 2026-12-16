@@ -94,8 +94,19 @@ bool PresetManager::save (const juce::String& rawName, const juce::StringArray& 
 
 void PresetManager::installFactoryPresets()
 {
-    auto marker = folder().getChildFile (".factory-presets-v5");   // new version: (re)write the factory presets
+    auto marker = folder().getChildFile (".factory-presets-v6");   // new version: (re)write the factory presets
     if (marker.existsAsFile()) return;
+    rescan();
+
+    // Replace the previous factory presets (their names may have changed). Your own presets are kept,
+    // and factory presets you made favourites stay favourites if the name is the same.
+    juce::StringArray favourites;
+    for (const auto& p : presets)
+        if (p.tags.contains ("factory"))
+        {
+            if (p.favorite) favourites.add (p.name);
+            p.file.deleteFile();
+        }
     rescan();
 
     SeqPigProcessor tmp;   // build each preset in a scratch instance, never in the playing one
@@ -109,7 +120,7 @@ void PresetManager::installFactoryPresets()
         int scaleIdx = 0;
         for (size_t i = 0; i < seqpig::SCALES.size(); ++i)
             if (juce::String (seqpig::SCALES[i].name) == fp.scale) scaleIdx = (int) i;
-        set ("mode", 0); set ("playmode", 2); set ("rate", 4); set ("dir", 0); set ("len", 16);   // playmode 2 = Legato
+        set ("mode", 0); set ("playmode", 0); set ("rate", 4); set ("dir", 0); set ("len", 16);   // playmode 0 = Poly
         set ("swing", 50); set ("velpct", (float) fp.velpct); set ("reset", 0); set ("transpose", 0);
         set ("snap", 1); set ("scale", (float) scaleIdx); set ("autoregen", 0); set ("ccnum", 0);
         {
@@ -121,7 +132,7 @@ void PresetManager::installFactoryPresets()
                 for (int i = 0; i < 16; ++i)   // built-in presets are 16 steps
                     pt.setStep (lane, i, (*values)[(size_t) i]);
         }
-        writePreset (fp.name, parseTags (fp.tags), false, tmp.makeStateXml (false));
+        writePreset (fp.name, parseTags (fp.tags), favourites.contains (fp.name), tmp.makeStateXml (false));
     }
     for (const auto& gp : GENERATIVE_PRESETS)
     {
@@ -149,7 +160,7 @@ void PresetManager::installFactoryPresets()
             for (int i = 0; i < 16; ++i) pt.lock[(size_t) i] = gp.lock[(size_t) i];
             pt.P.autoregen = gp.autoregen;
         }
-        writePreset (gp.name, parseTags (gp.tags), false, tmp.makeStateXml (false));
+        writePreset (gp.name, parseTags (gp.tags), favourites.contains (gp.name), tmp.makeStateXml (false));
     }
     // Basslines from MIDI: Poly play mode (slides = overlapping notes), Chromatic with Snap off (notes exactly as written),
     // 16 or 32 steps, no randomness.
@@ -165,7 +176,7 @@ void PresetManager::installFactoryPresets()
             {
                 pt.setStep (seqpig::L_ON, i, bl.on[(size_t) i]);
                 pt.setStep (seqpig::L_PITCH, i, bl.pitch[(size_t) i]);
-                pt.setStep (seqpig::L_OCT, i, (int) bl.oct2[(size_t) i] - 2);
+                pt.setStep (seqpig::L_OCT, i, (int) bl.oct3[(size_t) i] - 3);
                 pt.setStep (seqpig::L_VEL, i, juce::jmax (1, (int) bl.vel[(size_t) i]));
                 pt.setStep (seqpig::L_PROB, i, 100);
                 pt.setStep (seqpig::L_GATE, i, bl.gate[(size_t) i]);
@@ -173,7 +184,7 @@ void PresetManager::installFactoryPresets()
             for (int l = 0; l < seqpig::NL; ++l) { pt.amt[(size_t) l] = 0; pt.div[(size_t) l] = 1; pt.llen[(size_t) l] = bl.length; }
             pt.P.autoregen = 0;
         }
-        writePreset (bl.name, parseTags (bl.tags), false, tmp.makeStateXml (false));
+        writePreset (bl.name, parseTags (bl.tags), favourites.contains (bl.name), tmp.makeStateXml (false));
     }
     rescan();
     marker.replaceWithText ("Factory presets were installed. Delete this file to install them again.\n");
