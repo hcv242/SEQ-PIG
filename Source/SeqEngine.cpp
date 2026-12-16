@@ -33,7 +33,7 @@ const std::vector<const char*> ARP_NAMES = {"As Played", "Up", "Down", "Up&Down 
     "Down&Up Inc", "Down&Up Exc", "Converge", "Diverge", "Con&Diverge", "Pinky Up", "Pinky UpDown",
     "Thumb Up", "Thumb UpDown", "Random Walk", "Random Once"};
 const std::vector<const char*> DIR_NAMES = {"Fwd", "Bwd", "Bounce", "Rand"};
-const std::vector<const char*> PLAY_NAMES = {"Poly", "Mono", "Legato"};
+const std::vector<const char*> PLAY_NAMES = {"Legato", "Mono", "Legato all"};   // 0 overlaps only where the Gate says, 2 every note
 
 static int clampi(int v, int a, int b) { return v < a ? a : (v > b ? b : v); }
 static long long mod(long long a, long long n) { return ((a % n) + n) % n; }

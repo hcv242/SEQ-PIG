@@ -43,13 +43,14 @@ private:
     int COLS = 16;                                      // steps shown: 32 (half as wide) when a track plays more than 16
     void updateCols (const seqpig::Pattern&);
     bool narrow() const { return COLS > 16; }
+    template <typename F> void forLanes (int l, F f) { if (! editAll) { f (l); return; } for (int k = 0; k < seqpig::NL; ++k) if (shown (k)) f (k); }
     int hoverLane = -1, hoverStep = -1;                 // step under the mouse (its value is shown)
     int lastPaintStep = -1;                             // step being drawn while dragging
     int stepAtX (float x) const { return juce::jlimit (0, COLS - 1, (int) ((x - LW) / cellW())); }
     float cellW() const { return ((float) getWidth() - LW) / (float) COLS; }
     int valueAt (int lane, float y) const;
 
-    enum class Drag { None, Paint, Amount, Div, LaneLen, Scale, CCNum, MsegPoint, MsegCurve };
+    enum class Drag { None, Paint, Amount, Div, LaneLen, Scale, CCNum, MsegPoint, MsegCurve , LaneEnd };
     int msegIdx = -1, hoverPoint = -1; float startCurve = 0;
     float curveX (double x, int n) const;
     float curveY (double v, float rowY, float rh) const;
@@ -70,6 +71,11 @@ public:
     void applyShape (int cc, int menuId);               // what the curve menu does (public for tests)
     void applyStepMenu (int lane, int menuId);          // what a track's right-click menu does (public for tests)
     int columns();                                      // 16 or 32 steps shown, for the current pattern
+    bool editAll = false;                               // EDIT ALL: a track's CHANCE, DIV, LENGTH, ROTATE, dice and reset change every track
+    static juce::Rectangle<float> editAllBox() { return { 28.0f, 1.0f, 52.0f, HH - 2.0f }; }
+    float endMarkerX (const seqpig::Pattern&, int lane) const;   // where the track's end marker is drawn (or -100 if off screen)
+    void setLaneLength (int lane, int len);             // a track's LENGTH (EDIT ALL: every track); raises Len if needed
+    void raiseLen (int len);
     void applyStepAction (int step, int menuId);        // what the step-number menu does (public for tests)
     bool hasStepClip() const { return stepClipValid; }
 private:

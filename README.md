@@ -2,8 +2,8 @@
 
 Pigments-style step sequencer / arpeggiator. It's the VST3 version of the SEQ_PIG
 Max for Live device: 6 lanes (On, Pitch, Oct, Vel, Prob, Gate), per-lane randomness,
-dividers and lengths, Regen with Undo/Redo, Auto Regen, 26 Pigments scales with Snap,
-Seq and Arp modes (17 arp patterns), Poly / Mono / Legato, swing, Reset, transpose.
+dividers and lengths, Regen with Undo/Redo, Auto Gen, 26 Pigments scales with Snap,
+Seq and Arp modes (17 arp patterns), Legato / Mono / Legato all, swing, Reset, transpose.
 It follows the host's tempo and song position (starting at bar 1 step 5 plays step 5),
 including loops.
 
@@ -61,6 +61,7 @@ Settings and the pattern are saved with the Live set.
   the randomness; click `x1` / `/n` to change the lane divider (shift-click goes back);
   drag the yellow number to set the lane length; alt-click the name to reset the lane.
 - Click a step number to lock that step from Regen.
+- **EDIT ALL** (top left): while it's lit, changing one track's CHANCE, DIV, LENGTH (or end marker), ROTATE, dice (Regen) or Alt-click reset does the same to every track.
 - **Right-click a step number** for **Copy**, **Cut**, **Paste**, **Duplicate** (into the next step), **Insert** (the later steps move right), **Delete** (the later steps move left), **Clear** and **Lock**. They work on all the step tracks of that step (ON, PITCH, OCT, GATE, VEL, PROB), with Undo.
 - **Right-click the steps** of a track for ready-made patterns (each with Undo; 16 steps, repeated on 17-32):
   - **PITCH**: *Transpose up / down* by 1-12 semitones (past an octave it moves the OCT track too), and pitch patterns: Root, Octave bounce, Root - fifth, Root - fifth - octave, Major / Minor arp, Minor arp up/down, Minor pentatonic run, Walking bass, Acid line 1 and 2, Dub, Phrygian riff, Semitone trill, Chromatic climb.
@@ -100,7 +101,7 @@ Deleted factory presets don't come back. To reinstall them, delete the hidden `.
 
 ## Locking steps
 
-The top row (marked **LOCK**) holds the step numbers. Click a number to lock that step: it shows a padlock, and Regen / Auto Regen won't change it. Click again to unlock.
+The top row (marked **LOCK**) holds the step numbers. Click a number to lock that step: it shows a padlock, and Regen / Auto Gen won't change it. Click again to unlock.
 
 ## CC tracks (curves)
 
@@ -126,20 +127,20 @@ Rest the mouse on any control for a hint about what it does and how to change it
 
 16 presets (tags `generative`, `modal` and the mode: dorian, phrygian, lydian, mixolydian, aeolian, ionian, locrian, melodic minor) that keep changing while Live plays, always inside one mode.
 
-- **Auto Regen** re-rolls them every 1–8 bars; each track's **CHANCE** sets how much it changes.
+- **Auto Gen** re-rolls them every 1–8 bars; each track's **CHANCE** sets how much it changes.
 - Regen picks notes by the scale's weights, so each mode's colour note comes up (Dorian's major 6th, Phrygian's ♭2, Lydian's ♯4, Mixolydian's ♭7, Aeolian's ♭6, Locrian's ♭5).
 - Tracks have different **LENGTH**s and **DIV**s, so they drift against each other.
 - Step 1 (and in some, step 9) is **locked** on the root note, so the mode stays anchored.
 - All run at 1/16.
-- Hold one key: it's the root of the mode. Lock steps you like, or set Auto Regen to Off to freeze a variation.
+- Hold one key: it's the root of the mode. Lock steps you like, or set Auto Gen to Off to freeze a variation.
 
 ### Generative funk presets
 
-32 presets (tags `generative`, `funk`, `jazzy` and the scale) in jazzy scales: Dorian, Mixolydian, Melodic Minor, Blues, Minor and Major Pentatonic, Lydian, Groover, Swinggity, Harmonic Minor, Contrasting Minor. 16 steps at 1/16 with swing (54–62%), syncopated rhythms with ghost notes (quiet, played 65–85% of the time), downbeat accents, octave pops, short staccato gates and a few slides (Poly). Auto Regen re-rolls notes, accents and octaves every 2–4 bars; the tracks have different lengths so the groove shifts; step 1 is locked on the root.
+32 presets (tags `generative`, `funk`, `jazzy` and the scale) in jazzy scales: Dorian, Mixolydian, Melodic Minor, Blues, Minor and Major Pentatonic, Lydian, Groover, Swinggity, Harmonic Minor, Contrasting Minor. 16 steps at 1/16 with swing (54–62%), syncopated rhythms with ghost notes (quiet, played 65–85% of the time), downbeat accents, octave pops, short staccato gates and a few slides (Legato mode). Auto Gen re-rolls notes, accents and octaves every 2–4 bars; the tracks have different lengths so the groove shifts; step 1 is locked on the root.
 
 ## 32 steps
 
-Tracks can be up to 32 steps. New patterns use 16. Raise **Len** (right panel) and each track's **LENGTH** to use more. The grid shows 16 steps, or all 32 at half width as soon as a track plays more than 16 (Len and its LENGTH both above 16).
+Tracks can be up to 32 steps. New patterns use 16. Raise **Len** (right panel) and each track's **LENGTH** to use more. The grid shows 16 steps, or all 32 at half width as soon as a track's LENGTH is above 16. Raising a LENGTH past **Len** raises Len too, so the track plays that long. You can also drag a track's **end marker** (the grey line where it ends) left or right to set its LENGTH.
 
 ### Bassline presets (from MIDI)
 
@@ -147,9 +148,9 @@ Tracks can be up to 32 steps. New patterns use 16. Raise **Len** (right panel) a
 
 - starts at the bar where the line begins and uses its first 32 steps (16 if it fits in one bar, or if its second bar repeats the first exactly);
 - keeps the notes exactly as written (Scale **Chromatic**, **Snap off**), one octave below the key in its file name: hold that key and it plays an octave lower than the MIDI file;
-- plays in **Poly**, so slides work like in the originals: where two notes overlap, the first note's gate reaches just past the start of the next, and a mono/legato synth with glide slides there (and only there);
+- plays in **Legato** mode, so slides work like in the originals: where two notes overlap, the first note's gate reaches just past the start of the next, and a mono/legato synth with glide slides there (and only there);
 - holds notes longer than 2 steps as ties (the same pitch on the next steps, overlapping);
-- has no randomness (CHANCE 0, Auto Regen Off).
+- has no randomness (CHANCE 0, Auto Gen Off).
 
 The chord pads (AS MICRO HOUSE/Pad) were left out: SEQ-P plays one note per step.
 
@@ -157,6 +158,6 @@ The chord pads (AS MICRO HOUSE/Pad) were left out: SEQ-P plays one note per step
 
 The **MIDI** row (bottom right):
 
-- **Load**: opens a `.mid` file and puts it into the steps (you can also drop a `.mid` file anywhere on the plugin). Same rules as the bassline presets: up to 32 steps from the bar where the line starts, overlapping notes become slides (Poly), notes longer than 2 steps become ties, pitches exactly as written (Chromatic, Snap off), an octave lower than the file, relative to the key in the file name. **Undo** brings the previous pattern back.
+- **Load**: opens a `.mid` file and puts it into the steps (you can also drop a `.mid` file anywhere on the plugin). Same rules as the bassline presets: up to 32 steps from the bar where the line starts, overlapping notes become slides (Legato mode), notes longer than 2 steps become ties, pitches exactly as written (Chromatic, Snap off), an octave lower than the file, relative to the key in the file name. **Undo** brings the previous pattern back.
 - **Export**: saves what SEQ-P plays as a `.mid` file, rendered by the sequencer itself (gates, slides, ties, swing, CC), as if C3 is held, for one full cycle of all tracks (up to 128 steps), at Live's tempo.
 - **Drag**: drag it onto a MIDI track or clip slot in Live to drop the same MIDI clip there.

@@ -196,14 +196,17 @@ juce::String GridComponent::getTooltip()
     {
         if (x < LW)
         {
+            if (editAllBox().contains (x, y))
+                return juce::String ("EDIT ALL is ") + (editAll ? "ON" : "off") + ". While it's on, changing one track's CHANCE, DIV, LENGTH, ROTATE, "
+                       "dice (Regen) or Alt-click reset does the same to every track. Click to switch it " + (editAll ? "off." : "on.");
             return "The lock row. Click a step number on the right to lock that step."
-                   "\nThe grid shows 16 steps, or all 32 (half as wide) when a track plays more than 16 (Len and its LENGTH above 16).";
+                   "\nThe grid shows 16 steps, or all 32 (half as wide) as soon as a track's LENGTH is above 16.";
         }
         const int i = stepAtX (x);
         bool locked;
         { const juce::SpinLock::ScopedLockType lk (proc.patternLock); locked = proc.pattern.lock[(size_t) i] != 0; }
         return "Step " + juce::String (i + 1) + (locked ? " is LOCKED (padlock)." : " is unlocked.")
-             + "\nClick to " + (locked ? "unlock it." : "lock it.") + " Regen and Auto Regen never change a locked step "
+             + "\nClick to " + (locked ? "unlock it." : "lock it.") + " Regen and Auto Gen never change a locked step "
                "in any track, so you can keep the parts you like and re-roll the rest."
                "\nRight-click for Copy, Cut, Paste, Duplicate, Insert, Delete and Clear (all the step tracks of this step).";
     }
@@ -217,6 +220,9 @@ juce::String GridComponent::getTooltip()
         return "Add a CC track (up to 4). Each one sends its own curve to its own controller, with its own ROTATE, CHANCE, DIV and LENGTH.";
     if (isCC (l) && minusBox (l).contains (x, y))
         return "Remove this CC track. The tracks below it move up.";
+    if (x >= LW && std::abs (x - endMarkerX (snap, l)) <= 4.0f)
+        return "End of the track (" + juce::String (snap.laneLen (l)) + " steps). Drag it left/right to set this track's LENGTH"
+               + juce::String (editAll ? " (EDIT ALL is on: every track)." : ".");
     if (x < RX)
     {
         if (isCC (l))
@@ -276,6 +282,13 @@ void GridComponent::paint (juce::Graphics& g)
     g.setFont (juce::FontOptions (9.0f, juce::Font::bold));
     g.setColour (running ? juce::Colour (0xff80e680) : juce::Colour (0xff9999a6));
     g.drawText (running ? juce::String (juce::CharPointer_UTF8 ("\xe2\x96\xb6")) : juce::String(), 6, 0, 20, (int) HH, juce::Justification::centredLeft);
+    {   // EDIT ALL: lit while on
+        const auto r = editAllBox();
+        g.setColour (editAll ? juce::Colour (0xffc8a24a) : juce::Colour (0xff2b2b33)); g.fillRoundedRectangle (r, 2.0f);
+        g.setColour (editAll ? juce::Colour (0xff1c1d21) : juce::Colour (0xff9999a6));
+        g.setFont (juce::FontOptions (8.0f, juce::Font::bold));
+        g.drawText ("EDIT ALL", r, juce::Justification::centred);
+    }
     // lock row label: "LOCK" + padlock, so it's clear the step numbers lock steps
     g.setFont (juce::FontOptions (8.0f, juce::Font::bold));
     g.setColour (juce::Colour (0xffc8a24a));
@@ -483,6 +496,7 @@ void GridComponent::mouseDown (const juce::MouseEvent& e)
             return;
         }
         if (x >= LW) { const int st = stepAtX (x); p.lock[(size_t) st] = p.lock[(size_t) st] ? 0 : 1; }
+        else if (editAllBox().contains (x, y)) editAll = ! editAll;
         repaint(); return;
     }
     const int l = laneAtY (y);
@@ -494,12 +508,17 @@ void GridComponent::mouseDown (const juce::MouseEvent& e)
         juce::MessageManager::callAsync ([safe, plus, l] { if (safe != nullptr) { if (plus) safe->addCCTrack(); else safe->removeCCTrack (l - L_CC); } });
         return;
     }
+    if (x >= LW && ! e.mods.isPopupMenu() && std::abs (x - endMarkerX (p, l)) <= 4.0f)   // drag the end marker: the track's length
+    {
+        drag = Drag::LaneEnd; startVal = p.llen[(size_t) l];
+        return;
+    }
     if (x < LW)
     {
         if (x < RX && isCC (l) && ! e.mods.isAltDown()) { drag = Drag::CCNum; startY = y; startVal = ccIndex (l - L_CC); }
-        else if (x < RX) { if (e.mods.isAltDown()) p.resetLane (l); }
-        else if (x < RX + RW + 0.5f) p.rotateLane (l, -1);
-        else if (x < AX) p.rotateLane (l, 1);
+        else if (x < RX) { if (e.mods.isAltDown()) forLanes (l, [&] (int k) { p.resetLane (k); }); }
+        else if (x < RX + RW + 0.5f) forLanes (l, [&] (int k) { p.rotateLane (k, -1); });
+        else if (x < AX) forLanes (l, [&] (int k) { p.rotateLane (k, 1); });
         else if (x < AX + AW + 1) { drag = Drag::Amount; startY = y; startX = x; startVal = p.amt[(size_t) l]; }
         else if (x < DX + DW + 1.5f) { drag = Drag::Div; startY = y; startVal = p.div[(size_t) l]; }
         else { drag = Drag::LaneLen; startY = y; startVal = p.llen[(size_t) l]; }
@@ -564,7 +583,7 @@ void GridComponent::mouseDrag (const juce::MouseEvent& e)
             const float dx = x - startX, dy = startY - y;
             if (std::abs (dx) > 2 || std::abs (dy) > 2) moved = true;
             const float delta = std::abs (dx) > std::abs (dy) ? dx * 100.0f / AW : dy;
-            if (moved) p.amt[(size_t) l] = juce::jlimit (0, 100, (int) std::lround ((float) startVal + delta));
+            if (moved) { const int v = juce::jlimit (0, 100, (int) std::lround ((float) startVal + delta)); forLanes (l, [&] (int k) { p.amt[(size_t) k] = v; }); }
         }
             break;
         case Drag::CCNum:
@@ -603,12 +622,18 @@ void GridComponent::mouseDrag (const juce::MouseEvent& e)
         }
         case Drag::Div:
             if (std::abs (y - startY) > 2) moved = true;
-            if (moved) p.div[(size_t) l] = juce::jlimit (1, 16, (int) std::lround (startVal + (startY - y) / 8));
+            if (moved) { const int v = juce::jlimit (1, 16, (int) std::lround (startVal + (startY - y) / 8)); forLanes (l, [&] (int k) { p.div[(size_t) k] = v; }); }
             break;
         case Drag::LaneLen:
             if (std::abs (y - startY) > 2) moved = true;
-            if (moved) p.llen[(size_t) l] = juce::jlimit (1, NSTEPS, (int) std::lround (startVal + (startY - y) / 6));
+            if (moved) { const int v = juce::jlimit (1, NSTEPS, (int) std::lround (startVal + (startY - y) / 6)); setLaneLength (l, v); }
             break;
+        case Drag::LaneEnd:
+        {
+            const int len = juce::jlimit (1, COLS, (int) std::lround ((x - LW) / cellW()));
+            if (len != p.laneLen (l) || len != p.llen[(size_t) l]) { moved = true; setLaneLength (l, len); }
+            break;
+        }
         case Drag::Scale:
         {
             const float fct = 1 + (startY - y) / (rowH() * 2);
@@ -635,7 +660,8 @@ void GridComponent::mouseUp (const juce::MouseEvent&)
     if (drag == Drag::Amount && ! moved)   // click on the dice: regen this lane
     {
         const juce::SpinLock::ScopedLockType lock (proc.patternLock);
-        proc.pattern.regenLaneWithHistory (dragLane);
+        if (editAll) { proc.pattern.pushHist(); forLanes (dragLane, [&] (int k) { proc.pattern.regenLane (k); }); }
+        else proc.pattern.regenLaneWithHistory (dragLane);
     }
     if (drag == Drag::Div && ! moved)     showLaneMenu (dragLane, true);
     if (drag == Drag::CCNum && ! moved)   showCCMenu (dragLane - L_CC);
@@ -663,7 +689,8 @@ void GridComponent::showLaneMenu (int l, bool divider)
                      {
                          if (safe == nullptr || v <= 0) return;
                          { const juce::SpinLock::ScopedLockType lock (safe->proc.patternLock);
-                           (divider ? safe->proc.pattern.div : safe->proc.pattern.llen)[(size_t) l] = v; }
+                           if (divider) safe->forLanes (l, [&] (int k) { safe->proc.pattern.div[(size_t) k] = v; });
+                           else safe->setLaneLength (l, v); }
                          safe->repaint();
                      });
 }
@@ -761,8 +788,8 @@ void GridComponent::applyShape (int c, int id)
 
 void GridComponent::updateCols (const Pattern& p)
 {
-    int longest = 0;
-    for (int l = 0; l < NL; ++l) if (shown (l)) longest = juce::jmax (longest, p.laneLen (l));
+    int longest = 0;   // the tracks' LENGTH settings (Len follows them up, see raiseLen)
+    for (int l = 0; l < NL; ++l) if (shown (l)) longest = juce::jmax (longest, p.llen[(size_t) l]);
     COLS = longest > 16 ? 32 : 16;
 }
 
@@ -771,6 +798,36 @@ int GridComponent::columns()
     const juce::SpinLock::ScopedLockType lk (proc.patternLock);
     updateCols (proc.pattern);
     return COLS;
+}
+
+float GridComponent::endMarkerX (const Pattern& p, int l) const
+{
+    const int n = p.laneLen (l);
+    return n <= COLS ? LW + (float) n * cellW() : -100.0f;
+}
+
+void GridComponent::setLaneLength (int l, int len)   // called with the pattern locked
+{
+    auto& p = proc.pattern;
+    forLanes (l, [&] (int k) { p.llen[(size_t) k] = len; });
+    raiseLen (len);
+}
+
+void GridComponent::raiseLen (int len)   // called with the pattern locked
+{
+    auto& p = proc.pattern;
+    if (len > p.P.len)   // past the master Len: raise it so the track really plays that long
+    {
+        p.P.len = len;
+        juce::Component::SafePointer<GridComponent> safe (this);
+        juce::MessageManager::callAsync ([safe, len]
+        {
+            if (safe == nullptr) return;
+            if (auto* prm = safe->proc.apvts.getParameter ("len"))
+                if ((int) safe->proc.apvts.getRawParameterValue ("len")->load() < len)
+                    prm->setValueNotifyingHost (prm->convertTo0to1 ((float) len));
+        });
+    }
 }
 
 void GridComponent::showStepActions (int st, juce::Point<float> at)
@@ -895,6 +952,9 @@ void GridComponent::mouseMove (const juce::MouseEvent& e)
         hs = stepAtX (e.position.x);
     }
     const int hp = isCC (hl) ? curvePointAt (hl, e.position.x, e.position.y) : -1;
+    bool onMarker = false;
+    if (hl >= 0) { const juce::SpinLock::ScopedLockType lk (proc.patternLock); onMarker = std::abs (e.position.x - endMarkerX (proc.pattern, hl)) <= 4.0f; }
+    setMouseCursor (onMarker ? juce::MouseCursor::LeftRightResizeCursor : juce::MouseCursor::NormalCursor);
     if (hl != hoverLane || hs != hoverStep || hp != hoverPoint) { hoverLane = hl; hoverStep = hs; hoverPoint = hp; repaint(); }
 }
 
@@ -914,9 +974,9 @@ void GridComponent::mouseWheelMove (const juce::MouseEvent& e, const juce::Mouse
     {
         const juce::SpinLock::ScopedLockType lock (proc.patternLock);
         auto& p = proc.pattern;
-        if (x < AX + AW + 1)          p.amt[(size_t) l]  = juce::jlimit (0, 100, p.amt[(size_t) l] + d * 5);
-        else if (x < DX + DW + 1.5f)  p.div[(size_t) l]  = juce::jlimit (1, 16, p.div[(size_t) l] + d);
-        else                          p.llen[(size_t) l] = juce::jlimit (1, NSTEPS, p.llen[(size_t) l] + d);
+        if (x < AX + AW + 1)          { const int v = juce::jlimit (0, 100, p.amt[(size_t) l] + d * 5);   forLanes (l, [&] (int k) { p.amt[(size_t) k] = v; }); }
+        else if (x < DX + DW + 1.5f)  { const int v = juce::jlimit (1, 16, p.div[(size_t) l] + d);        forLanes (l, [&] (int k) { p.div[(size_t) k] = v; }); }
+        else                          { const int v = juce::jlimit (1, NSTEPS, p.llen[(size_t) l] + d);   setLaneLength (l, v); }
     }
     repaint();
 }
@@ -964,12 +1024,12 @@ SeqPigEditor::SeqPigEditor (SeqPigProcessor& p) : AudioProcessorEditor (&p), pro
 
     setupCombo (mode, "mode", "Mode.\nSeq: plays the Pitch track as a melody, starting from the key you hold (hold C3 and a step with pitch 7 plays G3).\nArp: plays the keys you hold, one per step, in the order set by the Arp pattern menu. The Pitch track is ignored.");
     setupCombo (arp, "arppat", "Arp pattern (Arp mode only): the order the held keys are played in, e.g. Up, Down, Up-Down, as played, random. The other tracks (On, Gate, Vel, Oct...) still shape each note.");
-    setupCombo (play, "playmode", "Play mode.\nPoly: notes last exactly their Gate and can overlap (Gate over 100%), so only long gates slide on a legato synth.\nMono: one note at a time; each new note cuts the previous one.\nLegato: every note lasts into the next one, so a mono/legato synth glides on every step.");
+    setupCombo (play, "playmode", "Play mode.\nLegato: notes last exactly their Gate and can overlap (Gate over 100%), so only the long gates slide on a legato synth.\nMono: one note at a time; each new note cuts the previous one.\nLegato all: every note lasts into the next one, so a mono/legato synth glides on every step.");
     setupCombo (rate, "rate", "Rate: the length of one step, locked to Live's tempo. 1/16 = sixteenth notes, T = triplets, D = dotted.");
     setupCombo (dir, "dir", "Direction every track plays in: Fwd (1 to 16), Bwd (16 to 1), Bounce (back and forth), or Random (any step).");
     setupCombo (scale, "scale", "Scale: the notes Regen picks from for the Pitch track (some notes weigh more and come up more often), and the notes Snap moves pitches to.");
-    setupCombo (autoRegen, "autoregen", "Auto Regen: presses Regen for you at this interval while Live plays (e.g. every bar), so the pattern keeps evolving. Off = only when you press Regen. Locked steps are never changed.");
-    setupNumber (len, "len", "Len: master length, 1-32 steps (new patterns use 16). Every track loops after its own LENGTH or this value, whichever is shorter. When a track plays more than 16 steps, the grid shows all 32 (half as wide).");
+    setupCombo (autoRegen, "autoregen", "Auto Gen: presses Regen for you at this interval while Live plays (e.g. every bar), so the pattern keeps evolving. Off = only when you press Regen. Locked steps are never changed.");
+    setupNumber (len, "len", "Len: master length, 1-32 steps (new patterns use 16). Every track loops after its own LENGTH or this value, whichever is shorter. A track LENGTH above 16 raises Len to match, and the grid then shows all 32 steps (half as wide).");
     setupNumber (swing, "swing", "Swing: delays every second step. 50% = straight, 66% = triplet feel, 75% = heavy shuffle.");
     setupNumber (velBlend, "velpct", "Vel%: how much the Vel track sets the note velocity. 100% = only the Vel track, 0% = only how hard you play the key, in between = a mix.");
     setupNumber (reset, "reset", "Reset: after this many steps every track jumps back to step 1 together, which lines up tracks with different lengths or dividers again. 0 = never.");
@@ -980,7 +1040,7 @@ SeqPigEditor::SeqPigEditor (SeqPigProcessor& p) : AudioProcessorEditor (&p), pro
 
     setupLabel (lPlay, "Play"); setupLabel (lRate, "Rate"); setupLabel (lDir, "Dir"); setupLabel (lLen, "Len");
     setupLabel (lSwing, "Swing"); setupLabel (lVel, "Vel%"); setupLabel (lReset, "Reset"); setupLabel (lTrsp, "Trsp");
-    setupLabel (lScale, "Scale"); setupLabel (lAuto, "Auto");
+    setupLabel (lScale, "Scale"); setupLabel (lAuto, "Auto Gen"); lAuto.setMinimumHorizontalScale (0.6f);
     // each label shows its own control's hint
     for (auto [lab, ctl] : std::initializer_list<std::pair<juce::Label*, juce::SettableTooltipClient*>> {
              { &lPlay, &play }, { &lRate, &rate }, { &lDir, &dir }, { &lLen, &len }, { &lSwing, &swing },
@@ -1007,7 +1067,7 @@ SeqPigEditor::SeqPigEditor (SeqPigProcessor& p) : AudioProcessorEditor (&p), pro
     setupLabel (midiLbl, "MIDI");
     midiLbl.setTooltip ("MIDI loops: Load a .mid file into the steps (or drop one on the plugin), Export what SEQ-P plays as a .mid, or Drag it straight onto a track in Live.");
     loadMidiB.setTooltip ("Load a MIDI loop (.mid) into the steps. Reads up to 32 steps from the bar where the line starts; overlapping notes become slides "
-                          "(Poly), notes longer than 2 steps become ties, pitches are kept exactly (Chromatic, Snap off), an octave lower. Undo goes back. "
+                          "(Legato mode), notes longer than 2 steps become ties, pitches are kept exactly (Chromatic, Snap off), an octave lower. Undo goes back. "
                           "You can also drop a .mid file anywhere on the plugin.");
     exportMidiB.setTooltip ("Export what SEQ-P plays as a MIDI file: notes with their gates, slides, ties, swing and CC, as if C3 is held, "
                             "for one full cycle of all tracks (up to 128 steps).");
@@ -1126,7 +1186,7 @@ void SeqPigEditor::resized()
     at (lReset, A, 73, LW, 15);       at (reset, A + LW, 73, CW, 15);
     at (lTrsp, B, 73, LW, 15);        at (transpose, B + LW, 73, CW + 2, 15);
     at (lScale, A, 91, LW, 15);       at (scale, A + LW, 91, 75, 15);     at (snap, A + 106, 91, 46, 15);
-    at (lAuto, A, 108, LW, 15);       at (autoRegen, A + LW, 108, CW, 15); at (clearB, B, 108, 74, 15);
+    at (lAuto, A, 108, LW + 6, 15);   at (autoRegen, A + LW + 6, 108, CW - 6, 15); at (clearB, B, 108, 74, 15);
     at (regenB, A, 127, 72, 20);      at (undoB, B, 127, 36, 20);          at (redoB, B + 38, 127, 36, 20);
     at (presetPage, A, 151, 150, 4 + gridH - 151 - 38);   // preset browser fills the rest of the column
     const int my = 4 + gridH - 35;                          // MIDI row: label, Load, Export, Drag
