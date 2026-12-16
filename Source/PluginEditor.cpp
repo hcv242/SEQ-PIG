@@ -564,7 +564,7 @@ SeqPigEditor::SeqPigEditor (SeqPigProcessor& p) : AudioProcessorEditor (&p), pro
 
     hintsB.setToggleState (loadHintsSetting(), juce::dontSendNotification);
     hintsB.setTooltip ("Hints: show these help boxes when the mouse rests on a control. Turn off to hide them. "
-                       "Remembered for every SEQ PIG.");
+                       "Remembered for every SEQ-P.");
     hintsB.onClick = [this] { saveHintsSetting (hintsB.getToggleState()); applyHints(); };
     seqPage.addAndMakeVisible (hintsB);
     applyHints();
@@ -577,7 +577,7 @@ SeqPigEditor::SeqPigEditor (SeqPigProcessor& p) : AudioProcessorEditor (&p), pro
     startTimerHz (30);
 }
 
-// Hints (tooltips) on/off, stored in "SEQ PIG/settings.xml" next to the presets folder.
+// Hints (tooltips) on/off, stored in "SEQ-P/settings.xml" next to the presets folder.
 static juce::File settingsFile() { return PresetManager::folder().getParentDirectory().getChildFile ("settings.xml"); }
 
 bool SeqPigEditor::loadHintsSetting()

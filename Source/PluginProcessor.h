@@ -2,7 +2,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "SeqEngine.h"
 
-// SEQ PIG: Pigments-style step sequencer / arpeggiator. MIDI in -> MIDI out.
+// SEQ-P: Pigments-style step sequencer / arpeggiator. MIDI in -> MIDI out.
 class SeqPigProcessor : public juce::AudioProcessor
 {
 public:
@@ -17,7 +17,7 @@ public:
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
 
-    const juce::String getName() const override { return "SEQ PIG"; }
+    const juce::String getName() const override { return "SEQ-P"; }
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return true; }
     bool isMidiEffect() const override { return false; }

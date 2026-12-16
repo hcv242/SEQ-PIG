@@ -1,6 +1,6 @@
-name: Build SEQ PIG
+name: Build SEQ-P
 
-# Runs only when started by hand: GitHub > Actions > Build SEQ PIG > Run workflow
+# Runs only when started by hand: GitHub > Actions > Build SEQ-P > Run workflow
 # (or when a version tag like v1.0 is pushed). Plain pushes don't build, so no emails on every change.
 on:
   workflow_dispatch:
@@ -33,18 +33,18 @@ jobs:
 
       - name: Sign (ad-hoc) and package
         run: |
-          VST="$(find build -name 'SEQ PIG.vst3' -type d -path '*VST3*' | head -1)"
+          VST="$(find build -name 'SEQ-P.vst3' -type d -path '*VST3*' | head -1)"
           echo "Built: $VST"
           codesign --force --deep --sign - "$VST"
-          lipo -info "$VST/Contents/MacOS/SEQ PIG"
+          lipo -info "$VST/Contents/MacOS/SEQ-P"
           mkdir -p dist && cp -R "$VST" dist/
           cp README.md dist/
-          cd dist && ditto -c -k --keepParent "SEQ PIG.vst3" "SEQ_PIG_VST3_macOS.zip"
+          cd dist && ditto -c -k --keepParent "SEQ-P.vst3" "SEQ-P_VST3_macOS.zip"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: SEQ_PIG_VST3_macOS
-          path: dist/SEQ_PIG_VST3_macOS.zip
+          name: SEQ-P_VST3_macOS
+          path: dist/SEQ-P_VST3_macOS.zip
 
   windows:
     name: Windows VST3
@@ -62,10 +62,10 @@ jobs:
       - name: Package
         shell: pwsh
         run: |
-          $vst = Get-ChildItem -Path build -Recurse -Directory -Filter "SEQ PIG.vst3" | Where-Object { $_.FullName -like "*VST3*" } | Select-Object -First 1
+          $vst = Get-ChildItem -Path build -Recurse -Directory -Filter "SEQ-P.vst3" | Where-Object { $_.FullName -like "*VST3*" } | Select-Object -First 1
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Compress-Archive -Path $vst.FullName -DestinationPath dist/SEQ_PIG_VST3_Windows.zip
+          Compress-Archive -Path $vst.FullName -DestinationPath dist/SEQ-P_VST3_Windows.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: SEQ_PIG_VST3_Windows
-          path: dist/SEQ_PIG_VST3_Windows.zip
+          name: SEQ-P_VST3_Windows
+          path: dist/SEQ-P_VST3_Windows.zip

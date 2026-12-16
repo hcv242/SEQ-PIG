@@ -1,4 +1,4 @@
-// SeqEngine.h - SEQ PIG sequencer engine (no JUCE dependency, unit-testable).
+// SeqEngine.h - SEQ-P sequencer engine (no JUCE dependency, unit-testable).
 //
 // Two parts:
 //   Pattern   : the 6 lanes x 16 steps, randomness (Regen), scales, arp patterns,

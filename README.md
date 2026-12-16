@@ -1,4 +1,4 @@
-# SEQ PIG (VST3)
+# SEQ-P (VST3)
 
 Pigments-style step sequencer / arpeggiator. It's the VST3 version of the SEQ_PIG
 Max for Live device: 6 lanes (On, Pitch, Oct, Vel, Prob, Gate), per-lane randomness,
@@ -9,17 +9,17 @@ including loops.
 
 ## Download a ready-built plugin
 
-The GitHub build runs only when you start it: open the repository's **Actions** tab, pick **Build SEQ PIG**, click **Run workflow**. When it finishes, the downloads are under **Artifacts** on that run's page.
+The GitHub build runs only when you start it: open the repository's **Actions** tab, pick **Build SEQ-P**, click **Run workflow**. When it finishes, the downloads are under **Artifacts** on that run's page.
  (GitHub Actions)
 
 Every push builds the plugin on GitHub. Open the repository's **Actions** tab, click the
-latest **Build SEQ PIG** run, and download **SEQ_PIG_VST3_macOS** (or **..._Windows**)
+latest **Build SEQ-P** run, and download **SEQ-P_VST3_macOS** (or **..._Windows**)
 from *Artifacts* at the bottom.
 
 macOS: unzip twice (GitHub zips the zip), then in Terminal:
 
-    xattr -dr com.apple.quarantine "SEQ PIG.vst3"
-    cp -R "SEQ PIG.vst3" ~/Library/Audio/Plug-Ins/VST3/
+    xattr -dr com.apple.quarantine "SEQ-P.vst3"
+    cp -R "SEQ-P.vst3" ~/Library/Audio/Plug-Ins/VST3/
 
 The first line removes the "downloaded from the internet" flag; without it macOS may
 refuse to load an unsigned plugin.
@@ -33,23 +33,23 @@ refuse to load an unsigned plugin.
    `./build.sh`
 
 It downloads JUCE, runs the engine tests, builds a Universal (Apple Silicon + Intel)
-plugin and installs it to `~/Library/Audio/Plug-Ins/VST3/SEQ PIG.vst3`.
+plugin and installs it to `~/Library/Audio/Plug-Ins/VST3/SEQ-P.vst3`.
 
 Windows: `cmake -B build` then `cmake --build build --config Release --target SEQ_PIG_VST3`
 (Visual Studio 2022 with C++). The plugin is copied to the system VST3 folder.
 
 ## Using it in Ableton Live
 
-Live doesn't load VST3 plugins in the MIDI-effect slot, so SEQ PIG goes on its own
+Live doesn't load VST3 plugins in the MIDI-effect slot, so SEQ-P goes on its own
 track and sends its notes to your instrument track:
 
-1. **Track 1 (MIDI):** load **SEQ PIG**. Arm the track so your keyboard reaches it.
+1. **Track 1 (MIDI):** load **SEQ-P**. Arm the track so your keyboard reaches it.
 2. **Track 2 (MIDI):** load your instrument. Set **MIDI From** to *Track 1*, the second
-   menu to **SEQ PIG**, and **Monitor** to *In*.
-3. Hold a key: SEQ PIG plays the pattern while keys are held (like Pigments).
+   menu to **SEQ-P**, and **Monitor** to *In*.
+3. Hold a key: SEQ-P plays the pattern while keys are held (like Pigments).
    With Live playing, the step follows the song position.
 
-If SEQ PIG doesn't appear in Track 2's second MIDI From menu, your Live version isn't
+If SEQ-P doesn't appear in Track 2's second MIDI From menu, your Live version isn't
 passing MIDI from VST3 plugins. Use the Max for Live version there.
 
 Settings and the pattern are saved with the Live set.
@@ -78,7 +78,7 @@ The preset browser is in the bottom-right corner, under the sequencer controls.
 - **Tags**: the tag menu shows only presets with that tag. **Tag** gives the selected preset the tags typed next to it, without changing its pattern.
 - **Delete** (right-click menu) moves the preset to the Trash / Recycle Bin.
 
-Preset files (`.seqpig`) are kept in `~/Library/Application Support/SEQ PIG/Presets` (Mac) or `%APPDATA%\SEQ PIG\Presets` (Windows), so you can back them up or share them.
+Preset files (`.seqpig`) are kept in `~/Library/Application Support/SEQ-P/Presets` (Mac) or `%APPDATA%\SEQ-P\Presets` (Windows), so you can back them up or share them.
 
 ### Factory presets
 
@@ -96,4 +96,4 @@ The bottom track sends a MIDI CC. The track name shows the controller, e.g. **CC
 
 ## Hints
 
-Rest the mouse on any control for a hint about what it does and how to change it. Every rotate arrow, step cell, step number, box and label has its own hint. Untick **Hints** (bottom right) to turn them off; the setting is remembered for every SEQ PIG (stored in `SEQ PIG/settings.xml` next to the presets folder).
+Rest the mouse on any control for a hint about what it does and how to change it. Every rotate arrow, step cell, step number, box and label has its own hint. Untick **Hints** (bottom right) to turn them off; the setting is remembered for every SEQ-P (stored in `SEQ-P/settings.xml` next to the presets folder).

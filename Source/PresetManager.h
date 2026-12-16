@@ -13,8 +13,8 @@ struct PresetInfo
 };
 
 // Presets live in one folder:
-//   macOS:   ~/Library/Application Support/SEQ PIG/Presets
-//   Windows: %APPDATA%\SEQ PIG\Presets
+//   macOS:   ~/Library/Application Support/SEQ-P/Presets
+//   Windows: %APPDATA%\SEQ-P\Presets
 // Message thread only.
 class PresetManager
 {

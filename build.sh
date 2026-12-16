@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds SEQ PIG.vst3 and installs it to ~/Library/Audio/Plug-Ins/VST3
+# Builds SEQ-P.vst3 and installs it to ~/Library/Audio/Plug-Ins/VST3
 # Needs: Xcode command line tools (xcode-select --install) and CMake (brew install cmake).
 set -e
 cd "$(dirname "$0")"
@@ -14,5 +14,5 @@ echo "== Building the VST3"
 cmake --build build --config Release --target SEQ_PIG_VST3 -j 8
 
 echo
-echo "Done. Installed: ~/Library/Audio/Plug-Ins/VST3/SEQ PIG.vst3"
+echo "Done. Installed: ~/Library/Audio/Plug-Ins/VST3/SEQ-P.vst3"
 echo "In Live: Preferences > Plug-Ins > 'Use VST3 Plug-In System Folders' on, then Rescan."
