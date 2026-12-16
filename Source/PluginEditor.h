@@ -164,13 +164,35 @@ struct CompactLook : public juce::LookAndFeel_V4
     }
 };
 
-class SeqPigEditor : public juce::AudioProcessorEditor, private juce::Timer
+// Drag this button onto a DAW track to drop the loop there as a MIDI clip.
+struct MidiDragButton : public juce::TextButton
+{
+    MidiDragButton() : juce::TextButton ("Drag") {}
+    std::function<juce::File()> makeFile;     // writes the .mid to drag
+    void mouseDrag (const juce::MouseEvent& e) override
+    {
+        juce::TextButton::mouseDrag (e);
+        if (dragging || e.getDistanceFromDragStart() < 5 || ! makeFile) return;
+        const auto f = makeFile();
+        if (! f.existsAsFile()) return;
+        dragging = true;
+        juce::Component::SafePointer<MidiDragButton> safe (this);
+        juce::DragAndDropContainer::performExternalDragDropOfFiles ({ f.getFullPathName() }, false, this,
+                                                                    [safe] { if (safe != nullptr) safe->dragging = false; });
+    }
+    void mouseUp (const juce::MouseEvent& e) override { juce::TextButton::mouseUp (e); dragging = false; }
+    bool dragging = false;
+};
+
+class SeqPigEditor : public juce::AudioProcessorEditor, public juce::FileDragAndDropTarget, private juce::Timer
 {
 public:
     explicit SeqPigEditor (SeqPigProcessor&);
     ~SeqPigEditor() override { setLookAndFeel (nullptr); }
     void paint (juce::Graphics&) override;
     void resized() override;
+    bool isInterestedInFileDrag (const juce::StringArray& files) override;   // drop a .mid on the plugin to load it
+    void filesDropped (const juce::StringArray& files, int, int) override;
 
     // Height of one step row (before the 1.5x scale). 48 = option E (the original was 24.33).
     inline static float stepRowH = 48.0f;
@@ -190,6 +212,12 @@ private:
     PresetPage presetPage { proc, presetManager };   // page 2
 
     std::unique_ptr<juce::TooltipWindow> tooltips;   // null = hints off
+    juce::Label midiLbl;
+    juce::TextButton loadMidiB { "Load" }, exportMidiB { "Export" };
+    MidiDragButton dragMidiB;
+    std::unique_ptr<juce::FileChooser> chooser;
+    void loadMidi (const juce::File&);
+    void midiStatus (const juce::String& text);
     juce::ToggleButton hintsB { "Hints" };
     static bool loadHintsSetting();
     static void saveHintsSetting (bool on);

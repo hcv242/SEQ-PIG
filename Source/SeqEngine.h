@@ -110,10 +110,10 @@ public:
     std::mt19937 rng;
     double rand01() { return std::uniform_real_distribution<double>(0.0, 1.0)(rng); }
     int pickDegree();
+    void pushHist();                       // remember the pattern for Undo
 private:
     struct Snap { decltype(base) b, g; bool h; };
     std::vector<Snap> hist, fut;
-    void pushHist();
     std::vector<int> arpNotes(const std::vector<int>& held);
 };
 

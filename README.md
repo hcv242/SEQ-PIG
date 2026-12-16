@@ -123,3 +123,11 @@ Tracks can be up to 32 steps. New patterns use 16. Raise **Len** (right panel) a
 - has no randomness (CHANCE 0, Auto Regen Off).
 
 The chord pads (AS MICRO HOUSE/Pad) were left out: SEQ-P plays one note per step.
+
+## MIDI loops
+
+The **MIDI** row (bottom right):
+
+- **Load**: opens a `.mid` file and puts it into the steps (you can also drop a `.mid` file anywhere on the plugin). Same rules as the bassline presets: up to 32 steps from the bar where the line starts, overlapping notes become slides (Poly), notes longer than 2 steps become ties, pitches exactly as written (Chromatic, Snap off), an octave lower than the file, relative to the key in the file name. **Undo** brings the previous pattern back.
+- **Export**: saves what SEQ-P plays as a `.mid` file, rendered by the sequencer itself (gates, slides, ties, swing, CC), as if C3 is held, for one full cycle of all tracks (up to 128 steps), at Live's tempo.
+- **Drag**: drag it onto a MIDI track or clip slot in Live to drop the same MIDI clip there.

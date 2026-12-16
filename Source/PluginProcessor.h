@@ -46,6 +46,12 @@ public:
     void redo()           { const juce::SpinLock::ScopedLockType l (patternLock); pattern.redo(); }
     void clearPattern()   { const juce::SpinLock::ScopedLockType l (patternLock); pattern.clearPattern(); }
 
+    // MIDI loops: load a .mid into the pattern ("" = ok, else an error message), export what plays as a .mid
+    juce::String loadMidiLoop (const juce::File& file);
+    bool exportMidiLoop (const juce::File& file, int* stepsWritten = nullptr);
+    juce::String midiLoopFileName() const;          // e.g. "Acid 9 SEQ-P.mid"
+    std::atomic<double> lastBpm { 120.0 };
+
     // full state (parameters + pattern) as XML, shared by the host save and the preset files
     std::unique_ptr<juce::XmlElement> makeStateXml (bool withPresetName);
     bool applyStateXml (const juce::XmlElement&);

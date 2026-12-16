@@ -1,4 +1,5 @@
 #include "PluginEditor.h"
+#include "MidiLoop.h"
 
 using namespace seqpig;
 
@@ -632,6 +633,46 @@ SeqPigEditor::SeqPigEditor (SeqPigProcessor& p) : AudioProcessorEditor (&p), pro
     seqPage.addAndMakeVisible (presetPage);
     presetPage.onPresetLoaded = [this] { grid.repaint(); };
 
+    // MIDI loops: Load / Export / Drag to the DAW
+    setupLabel (midiLbl, "MIDI");
+    midiLbl.setTooltip ("MIDI loops: Load a .mid file into the steps (or drop one on the plugin), Export what SEQ-P plays as a .mid, or Drag it straight onto a track in Live.");
+    loadMidiB.setTooltip ("Load a MIDI loop (.mid) into the steps. Reads up to 32 steps from the bar where the line starts; overlapping notes become slides "
+                          "(Poly), notes longer than 2 steps become ties, pitches are kept exactly (Chromatic, Snap off), an octave lower. Undo goes back. "
+                          "You can also drop a .mid file anywhere on the plugin.");
+    exportMidiB.setTooltip ("Export what SEQ-P plays as a MIDI file: notes with their gates, slides, ties, swing and CC, as if C3 is held, "
+                            "for one full cycle of all tracks (up to 128 steps).");
+    dragMidiB.setTooltip ("Drag this onto a MIDI track or clip slot in Live to drop what SEQ-P plays there as a MIDI clip (same as Export).");
+    loadMidiB.onClick = [this]
+    {
+        chooser = std::make_unique<juce::FileChooser> ("Load a MIDI loop", juce::File(), "*.mid;*.midi");
+        juce::Component::SafePointer<SeqPigEditor> safe (this);
+        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
+                              [safe] (const juce::FileChooser& fc) { if (safe != nullptr && fc.getResult().existsAsFile()) safe->loadMidi (fc.getResult()); });
+    };
+    exportMidiB.onClick = [this]
+    {
+        chooser = std::make_unique<juce::FileChooser> ("Export the loop as MIDI",
+            juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile (proc.midiLoopFileName()), "*.mid");
+        juce::Component::SafePointer<SeqPigEditor> safe (this);
+        chooser->launchAsync (juce::FileBrowserComponent::saveMode | juce::FileBrowserComponent::warnAboutOverwriting,
+                              [safe] (const juce::FileChooser& fc)
+                              {
+                                  if (safe == nullptr || fc.getResult() == juce::File()) return;
+                                  auto f = fc.getResult().withFileExtension ("mid");
+                                  int steps = 0;
+                                  safe->midiStatus (safe->proc.exportMidiLoop (f, &steps) ? "Saved " + juce::String (steps) + " steps" : "Export failed");
+                              });
+    };
+    dragMidiB.makeFile = [this]
+    {
+        auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("SEQ-P");
+        dir.createDirectory();
+        auto f = dir.getChildFile (proc.midiLoopFileName());
+        return proc.exportMidiLoop (f) ? f : juce::File();
+    };
+    for (auto* b : { &loadMidiB, &exportMidiB }) seqPage.addAndMakeVisible (b);
+    seqPage.addAndMakeVisible (dragMidiB);
+
     hintsB.setToggleState (loadHintsSetting(), juce::dontSendNotification);
     hintsB.setTooltip ("Hints: show these help boxes when the mouse rests on a control. Turn off to hide them. "
                        "Remembered for every SEQ-P.");
@@ -670,6 +711,34 @@ void SeqPigEditor::applyHints()
     else tooltips.reset();
 }
 
+bool SeqPigEditor::isInterestedInFileDrag (const juce::StringArray& files)
+{
+    for (auto& f : files) if (f.endsWithIgnoreCase (".mid") || f.endsWithIgnoreCase (".midi")) return true;
+    return false;
+}
+
+void SeqPigEditor::filesDropped (const juce::StringArray& files, int, int)
+{
+    for (auto& f : files)
+        if (f.endsWithIgnoreCase (".mid") || f.endsWithIgnoreCase (".midi")) { loadMidi (juce::File (f)); return; }
+}
+
+void SeqPigEditor::loadMidi (const juce::File& f)
+{
+    const auto err = proc.loadMidiLoop (f);
+    midiStatus (err.isEmpty() ? "Loaded" : "Can't load");
+    if (err.isNotEmpty()) midiLbl.setTooltip (err);
+    grid.repaint();
+    presetPage.refresh();
+}
+
+void SeqPigEditor::midiStatus (const juce::String& text)
+{
+    midiLbl.setText (text, juce::dontSendNotification);
+    juce::Component::SafePointer<SeqPigEditor> safe (this);
+    juce::Timer::callAfterDelay (2500, [safe] { if (safe != nullptr) safe->midiLbl.setText ("MIDI", juce::dontSendNotification); });
+}
+
 void SeqPigEditor::paint (juce::Graphics& g) { g.fillAll (CompactLook::bg); }
 
 void SeqPigEditor::resized()
@@ -689,7 +758,9 @@ void SeqPigEditor::resized()
     at (lScale, A, 91, LW, 15);       at (scale, A + LW, 91, 75, 15);     at (snap, A + 106, 91, 46, 15);
     at (lAuto, A, 108, LW, 15);       at (autoRegen, A + LW, 108, CW, 15); at (clearB, B, 108, 74, 15);
     at (regenB, A, 127, 72, 20);      at (undoB, B, 127, 36, 20);          at (redoB, B + 38, 127, 36, 20);
-    at (presetPage, A, 151, 150, 4 + gridH - 151 - 19);   // preset browser fills the rest of the column
+    at (presetPage, A, 151, 150, 4 + gridH - 151 - 38);   // preset browser fills the rest of the column
+    const int my = 4 + gridH - 35;                          // MIDI row: label, Load, Export, Drag
+    at (midiLbl, A, my, 30, 15); at (loadMidiB, A + 30, my, 38, 15); at (exportMidiB, A + 70, my, 40, 15); at (dragMidiB, A + 112, my, 38, 15);
     at (hintsB, A + 2, 4 + gridH - 16, 70, 15);
 }
 

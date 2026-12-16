@@ -1,4 +1,5 @@
 #include "PluginProcessor.h"
+#include "MidiLoop.h"
 #include <map>
 #include "PluginEditor.h"
 
@@ -102,7 +103,7 @@ void SeqPigProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         if (auto pos = ph->getPosition())
         {
             host.playing = pos->getIsPlaying();
-            if (auto bpm = pos->getBpm()) host.bpm = *bpm;
+            if (auto bpm = pos->getBpm()) { host.bpm = *bpm; lastBpm.store (*bpm); }
             if (auto ppq = pos->getPpqPosition()) { host.ppq = *ppq; host.ppqValid = true; }
             host.looping = pos->getIsLooping();
             if (auto lp = pos->getLoopPoints()) { host.loopStart = lp->ppqStart; host.loopEnd = lp->ppqEnd; }
@@ -139,6 +140,45 @@ void SeqPigProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         else if (e.vel > 0) midi.addEvent (juce::MidiMessage::noteOn (outChannel, e.note, (juce::uint8) e.vel), s);
         else           midi.addEvent (juce::MidiMessage::noteOff (outChannel, e.note), s);
     }
+}
+
+juce::String SeqPigProcessor::loadMidiLoop (const juce::File& file)
+{
+    const auto st = midiloop::importFile (file);
+    if (! st.ok) return st.error;
+    {
+        const juce::SpinLock::ScopedLockType l (patternLock);
+        pattern.pushHist();                        // Undo brings the previous pattern back
+        pattern.initLanes();
+        for (int i = 0; i < seqpig::NSTEPS && i < 32; ++i)
+        {
+            pattern.setStep (seqpig::L_ON, i, st.on[(size_t) i]);
+            pattern.setStep (seqpig::L_PITCH, i, st.pitch[(size_t) i]);
+            pattern.setStep (seqpig::L_OCT, i, st.oct[(size_t) i]);
+            pattern.setStep (seqpig::L_VEL, i, juce::jmax (1, st.vel[(size_t) i]));
+            pattern.setStep (seqpig::L_PROB, i, 100);
+            pattern.setStep (seqpig::L_GATE, i, st.gate[(size_t) i]);
+        }
+        for (int l = 0; l < seqpig::NL; ++l) { pattern.amt[(size_t) l] = 0; pattern.div[(size_t) l] = 1; pattern.llen[(size_t) l] = st.length; }
+        ++patternVersion;
+    }
+    auto set = [this] (const char* id, float v) { if (auto* p = apvts.getParameter (id)) p->setValueNotifyingHost (p->convertTo0to1 (v)); };
+    set ("mode", 0); set ("playmode", 0); set ("len", (float) st.length); set ("snap", 0); set ("scale", 0); set ("autoregen", 0);
+    setPresetName (midiloop::cleanName (file.getFileNameWithoutExtension()));
+    return {};
+}
+
+bool SeqPigProcessor::exportMidiLoop (const juce::File& file, int* stepsWritten)
+{
+    seqpig::Pattern copy;
+    { const juce::SpinLock::ScopedLockType l (patternLock); readParams(); copy = pattern; }   // current settings
+    return midiloop::exportFile (copy, lastBpm.load(), file, stepsWritten);
+}
+
+juce::String SeqPigProcessor::midiLoopFileName() const
+{
+    const auto name = getPresetName();
+    return juce::File::createLegalFileName ((name.isEmpty() ? juce::String ("SEQ-P loop") : name + " SEQ-P") + ".mid");
 }
 
 // The pattern is stored next to the parameters, so it is saved with the Live set and in presets.

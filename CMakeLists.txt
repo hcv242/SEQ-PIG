@@ -33,7 +33,8 @@ target_sources(SEQ_PIG PRIVATE
     Source/PluginProcessor.cpp
     Source/PluginEditor.cpp
     Source/PresetManager.cpp
-    Source/PresetPage.cpp)
+    Source/PresetPage.cpp
+    Source/MidiLoop.cpp)
 
 target_compile_features(SEQ_PIG PRIVATE cxx_std_17)
 target_compile_definitions(SEQ_PIG PUBLIC
