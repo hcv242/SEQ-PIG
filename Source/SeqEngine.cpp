@@ -386,6 +386,44 @@ void Pattern::applyStepPreset(int lane, int index) {
         setStep(lane, i, std::clamp(list[(size_t)index].v[(size_t)(i % 16)], LANES[lane].min, LANES[lane].max));
 }
 
+Pattern::StepValues Pattern::getStepValues(int i) const {
+    StepValues v{};
+    for (int l = 0; l < 6; ++l) v[(size_t)l] = eff(l, std::clamp(i, 0, NSTEPS - 1));
+    return v;
+}
+
+void Pattern::setStepValues(int i, const StepValues& v) {
+    if (i < 0 || i >= NSTEPS) return;
+    pushHist();
+    for (int l = 0; l < 6; ++l) setStep(l, i, std::clamp(v[(size_t)l], LANES[l].min, LANES[l].max));
+}
+
+void Pattern::insertStep(int i) {
+    if (i < 0 || i >= NSTEPS) return;
+    pushHist();
+    for (auto* arr : {&base, &gen})
+        for (int l = 0; l < 6; ++l) {
+            for (int j = NSTEPS - 1; j > i; --j) (*arr)[l][j] = (*arr)[l][j - 1];
+            (*arr)[l][i] = defaultStep(l, i);
+        }
+}
+
+void Pattern::deleteStep(int i) {
+    if (i < 0 || i >= NSTEPS) return;
+    pushHist();
+    for (auto* arr : {&base, &gen})
+        for (int l = 0; l < 6; ++l) {
+            for (int j = i; j < NSTEPS - 1; ++j) (*arr)[l][j] = (*arr)[l][j + 1];
+            (*arr)[l][NSTEPS - 1] = defaultStep(l, NSTEPS - 1);
+        }
+}
+
+void Pattern::clearStep(int i) {
+    if (i < 0 || i >= NSTEPS) return;
+    pushHist();
+    for (int l = 0; l < 6; ++l) setStep(l, i, defaultStep(l, i));
+}
+
 void Pattern::transposePitch(int semis) {
     pushHist();
     for (auto* arr : {&base, &gen})   // the drawn and the regenerated steps both move

@@ -204,7 +204,8 @@ juce::String GridComponent::getTooltip()
         { const juce::SpinLock::ScopedLockType lk (proc.patternLock); locked = proc.pattern.lock[(size_t) i] != 0; }
         return "Step " + juce::String (i + 1) + (locked ? " is LOCKED (padlock)." : " is unlocked.")
              + "\nClick to " + (locked ? "unlock it." : "lock it.") + " Regen and Auto Regen never change a locked step "
-               "in any track, so you can keep the parts you like and re-roll the rest.";
+               "in any track, so you can keep the parts you like and re-roll the rest."
+               "\nRight-click for Copy, Cut, Paste, Duplicate, Insert, Delete and Clear (all the step tracks of this step).";
     }
 
     const int l = laneAtY (y);
@@ -473,6 +474,14 @@ void GridComponent::mouseDown (const juce::MouseEvent& e)
     drag = Drag::None; moved = false;
     if (y < HH)
     {
+        if (x >= LW && e.mods.isPopupMenu())   // right-click a step number: copy, cut, paste...
+        {
+            juce::Component::SafePointer<GridComponent> safe (this);
+            const int st = stepAtX (x);
+            const auto at = e.position;
+            juce::MessageManager::callAsync ([safe, st, at] { if (safe != nullptr) safe->showStepActions (st, at); });
+            return;
+        }
         if (x >= LW) { const int st = stepAtX (x); p.lock[(size_t) st] = p.lock[(size_t) st] ? 0 : 1; }
         repaint(); return;
     }
@@ -762,6 +771,50 @@ int GridComponent::columns()
     const juce::SpinLock::ScopedLockType lk (proc.patternLock);
     updateCols (proc.pattern);
     return COLS;
+}
+
+void GridComponent::showStepActions (int st, juce::Point<float> at)
+{
+    bool locked;
+    { const juce::SpinLock::ScopedLockType lk (proc.patternLock); locked = proc.pattern.lock[(size_t) st] != 0; }
+    juce::PopupMenu m;
+    m.addSectionHeader ("Step " + juce::String (st + 1) + "  (ON, PITCH, OCT, GATE, VEL, PROB)");
+    m.addItem (1, "Copy");
+    m.addItem (2, "Cut");
+    m.addItem (3, "Paste", stepClipValid);
+    m.addItem (4, "Duplicate (to the next step)", st < NSTEPS - 1);
+    m.addSeparator();
+    m.addItem (5, "Insert a step here (the rest move right)");
+    m.addItem (6, "Delete this step (the rest move left)");
+    m.addItem (7, "Clear (default values)");
+    m.addSeparator();
+    m.addItem (8, locked ? "Unlock" : "Lock (Regen leaves it alone)");
+    juce::Component::SafePointer<GridComponent> safe (this);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this)
+                         .withTargetScreenArea (localAreaToGlobal (juce::Rectangle<int> ((int) at.x, (int) at.y, 1, 1))),
+                     [safe, st] (int id) { if (safe != nullptr) safe->applyStepAction (st, id); });
+}
+
+void GridComponent::applyStepAction (int st, int id)
+{
+    if (id <= 0 || st < 0 || st >= NSTEPS) return;
+    {
+        const juce::SpinLock::ScopedLockType lock (proc.patternLock);
+        auto& p = proc.pattern;
+        switch (id)
+        {
+            case 1: stepClip = p.getStepValues (st); stepClipValid = true; break;
+            case 2: stepClip = p.getStepValues (st); stepClipValid = true; p.clearStep (st); break;
+            case 3: if (stepClipValid) p.setStepValues (st, stepClip); break;
+            case 4: if (st < NSTEPS - 1) p.setStepValues (st + 1, p.getStepValues (st)); break;
+            case 5: p.insertStep (st); break;
+            case 6: p.deleteStep (st); break;
+            case 7: p.clearStep (st); break;
+            case 8: p.lock[(size_t) st] = p.lock[(size_t) st] ? 0 : 1; break;
+            default: break;
+        }
+    }
+    repaint();
 }
 
 void GridComponent::showStepMenu (int l, juce::Point<float> at)

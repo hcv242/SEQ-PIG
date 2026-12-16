@@ -182,6 +182,19 @@ int main() {
         t.undo(); t.undo(); ok = true; for (int i = 0; i < NSTEPS; ++i) ok &= t.base[L_PITCH][i] == i % 12 && t.base[L_OCT][i] == 0;
         CHECK(ok, "Undo after transposing");
     }
+    { // 6d. step actions (right-click a step number)
+        Pattern p; for (int i = 0; i < NSTEPS; ++i) { p.setStep(L_PITCH, i, i % 12); p.setStep(L_VEL, i, 10 + i); }
+        const auto s5 = p.getStepValues(5);
+        CHECK(s5[L_PITCH] == 5 && s5[L_VEL] == 15, "getStepValues");
+        p.setStepValues(9, s5); CHECK(p.eff(L_PITCH, 9) == 5 && p.eff(L_VEL, 9) == 15, "paste a step");
+        p.undo(); CHECK(p.eff(L_PITCH, 9) == 9, "Undo after paste");
+        p.insertStep(3);
+        CHECK(p.eff(L_PITCH, 3) == 0 && p.eff(L_VEL, 3) == LANES[L_VEL].def && p.eff(L_PITCH, 4) == 3 && p.eff(L_VEL, 31) == 10 + 30, "insert: later steps move right");
+        p.undo(); p.deleteStep(3);
+        CHECK(p.eff(L_PITCH, 3) == 4 && p.eff(L_VEL, 30) == 10 + 31 && p.eff(L_VEL, 31) == LANES[L_VEL].def, "delete: later steps move left");
+        p.undo(); p.clearStep(7); CHECK(p.eff(L_PITCH, 7) == 0 && p.eff(L_VEL, 7) == LANES[L_VEL].def && p.eff(L_PITCH, 8) == 8, "clear a step");
+        p.undo(); CHECK(p.eff(L_PITCH, 7) == 7, "Undo after clear");
+    }
     { // 7. state round trip
         Pattern a; a.rng.seed(5); a.regen(); a.amt[2] = 77; a.llen[5] = 12; a.lock[3] = 1; a.P.autoregen = 4;
         auto s = a.getState(); Pattern b; bool ok = b.setState(s);

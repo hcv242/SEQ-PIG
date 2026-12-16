@@ -122,6 +122,13 @@ public:
     void setRhythm(int cc, int kind) { setCurve(cc, rhythmShape(kind)); }
     void flipCurve(int cc, bool reverse);        // Invert (upside down) or Reverse (back to front), with Undo
     void applyStepPreset(int lane, int index);   // all 32 steps of the track, with Undo
+    // One step of every step track (ON, PITCH, OCT, VEL, PROB, GATE): right-click a step number.
+    using StepValues = std::array<int, 6>;
+    StepValues getStepValues(int step) const;                  // what plays (the regenerated values if any)
+    void setStepValues(int step, const StepValues& v);         // with Undo
+    void insertStep(int step);                                 // later steps move right, the last falls off; with Undo
+    void deleteStep(int step);                                 // later steps move left, the last becomes a default step; with Undo
+    void clearStep(int step);                                  // back to the defaults; with Undo
     void transposePitch(int semitones);          // every step; past an octave it carries into OCT; with Undo
     bool addCCTrack();                           // shows one more CC track, starting from the defaults
     bool removeCCTrack(int cc);                  // the tracks below it move up

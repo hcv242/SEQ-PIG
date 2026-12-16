@@ -28,8 +28,8 @@ private:
     SeqPigProcessor& proc;
     // Display order of the tracks (the engine/state order stays On, Pitch, Oct, Vel, Prob, Gate).
     // The CC tracks follow, one row each (1 to 4 of them).
-    static constexpr std::array<int, 6> ROW_LANE { seqpig::L_ON, seqpig::L_PITCH, seqpig::L_GATE,
-                                                   seqpig::L_OCT, seqpig::L_VEL, seqpig::L_PROB };
+    static constexpr std::array<int, 6> ROW_LANE { seqpig::L_ON, seqpig::L_PITCH, seqpig::L_OCT,
+                                                   seqpig::L_GATE, seqpig::L_VEL, seqpig::L_PROB };
     int ccShown = 1;                                    // CC tracks shown (the editor sets it, the window grows with it)
     int numRows() const { return 6 + ccShown; }
     bool shown (int lane) const { return ! seqpig::isCC (lane) || lane - seqpig::L_CC < ccShown; }
@@ -63,10 +63,15 @@ private:
     void showCCMenu (int cc);
     void showShapeMenu (int cc, juce::Point<float> at);   // ready-made curves, Invert, Reverse, add/remove track
     void showStepMenu (int lane, juce::Point<float> at);  // ready-made step patterns (+ Transpose on PITCH)
+    void showStepActions (int step, juce::Point<float> at);   // right-click a step number: copy, cut, paste...
+    seqpig::Pattern::StepValues stepClip {};
+    bool stepClipValid = false;
 public:
     void applyShape (int cc, int menuId);               // what the curve menu does (public for tests)
     void applyStepMenu (int lane, int menuId);          // what a track's right-click menu does (public for tests)
     int columns();                                      // 16 or 32 steps shown, for the current pattern
+    void applyStepAction (int step, int menuId);        // what the step-number menu does (public for tests)
+    bool hasStepClip() const { return stepClipValid; }
 private:
     void addCCTrack();
     void removeCCTrack (int cc);

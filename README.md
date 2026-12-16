@@ -61,6 +61,7 @@ Settings and the pattern are saved with the Live set.
   the randomness; click `x1` / `/n` to change the lane divider (shift-click goes back);
   drag the yellow number to set the lane length; alt-click the name to reset the lane.
 - Click a step number to lock that step from Regen.
+- **Right-click a step number** for **Copy**, **Cut**, **Paste**, **Duplicate** (into the next step), **Insert** (the later steps move right), **Delete** (the later steps move left), **Clear** and **Lock**. They work on all the step tracks of that step (ON, PITCH, OCT, GATE, VEL, PROB), with Undo.
 - **Right-click the steps** of a track for ready-made patterns (each with Undo; 16 steps, repeated on 17-32):
   - **PITCH**: *Transpose up / down* by 1-12 semitones (past an octave it moves the OCT track too), and pitch patterns: Root, Octave bounce, Root - fifth, Root - fifth - octave, Major / Minor arp, Minor arp up/down, Minor pentatonic run, Walking bass, Acid line 1 and 2, Dub, Phrygian riff, Semitone trill, Chromatic climb.
   - **OCT**: octave rhythms: up/down on the beats or off-beats, every other step, Gallop, Tresillo 3-3-2, Acid jumps, Octave hops, Climb per beat, Drop on the last beat, Up on the backbeat.
