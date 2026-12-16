@@ -74,8 +74,7 @@ public:
     bool editAll = false;                               // EDIT ALL: a track's CHANCE, DIV, LENGTH, ROTATE, dice and reset change every track
     static juce::Rectangle<float> editAllBox() { return { 28.0f, 1.0f, 52.0f, HH - 2.0f }; }
     float endMarkerX (const seqpig::Pattern&, int lane) const;   // where the track's end marker is drawn (or -100 if off screen)
-    void setLaneLength (int lane, int len);             // a track's LENGTH (EDIT ALL: every track); raises Len if needed
-    void raiseLen (int len);
+    void setLaneLength (int lane, int len);             // end-marker drag: the track's LENGTH (raises Len if needed)
     void applyStepAction (int step, int menuId);        // what the step-number menu does (public for tests)
     bool hasStepClip() const { return stepClipValid; }
 private:

@@ -140,7 +140,7 @@ Rest the mouse on any control for a hint about what it does and how to change it
 
 ## 32 steps
 
-Tracks can be up to 32 steps. New patterns use 16. Raise **Len** (right panel) and each track's **LENGTH** to use more. The grid shows 16 steps, or all 32 at half width as soon as a track's LENGTH is above 16. Raising a LENGTH past **Len** raises Len too, so the track plays that long. You can also drag a track's **end marker** (the grey line where it ends) left or right to set its LENGTH.
+Tracks can be up to 32 steps. New patterns use 16. Raise **Len** (right panel) and each track's **LENGTH** to use more. The grid shows 16 steps, or all 32 at half width as soon as a track plays more than 16 (Len and its LENGTH both above 16). You can also drag a track's **end marker** (the grey line where it ends) left or right to set its LENGTH.
 
 ### Bassline presets (from MIDI)
 

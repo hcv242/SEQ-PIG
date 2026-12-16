@@ -200,7 +200,7 @@ juce::String GridComponent::getTooltip()
                 return juce::String ("EDIT ALL is ") + (editAll ? "ON" : "off") + ". While it's on, changing one track's CHANCE, DIV, LENGTH, ROTATE, "
                        "dice (Regen) or Alt-click reset does the same to every track. Click to switch it " + (editAll ? "off." : "on.");
             return "The lock row. Click a step number on the right to lock that step."
-                   "\nThe grid shows 16 steps, or all 32 (half as wide) as soon as a track's LENGTH is above 16.";
+                   "\nThe grid shows 16 steps, or all 32 (half as wide) when a track plays more than 16 (Len and its LENGTH above 16).";
         }
         const int i = stepAtX (x);
         bool locked;
@@ -626,7 +626,7 @@ void GridComponent::mouseDrag (const juce::MouseEvent& e)
             break;
         case Drag::LaneLen:
             if (std::abs (y - startY) > 2) moved = true;
-            if (moved) { const int v = juce::jlimit (1, NSTEPS, (int) std::lround (startVal + (startY - y) / 6)); setLaneLength (l, v); }
+            if (moved) { const int v = juce::jlimit (1, NSTEPS, (int) std::lround (startVal + (startY - y) / 6)); forLanes (l, [&] (int k) { p.llen[(size_t) k] = v; }); }
             break;
         case Drag::LaneEnd:
         {
@@ -689,8 +689,7 @@ void GridComponent::showLaneMenu (int l, bool divider)
                      {
                          if (safe == nullptr || v <= 0) return;
                          { const juce::SpinLock::ScopedLockType lock (safe->proc.patternLock);
-                           if (divider) safe->forLanes (l, [&] (int k) { safe->proc.pattern.div[(size_t) k] = v; });
-                           else safe->setLaneLength (l, v); }
+                           safe->forLanes (l, [&] (int k) { (divider ? safe->proc.pattern.div : safe->proc.pattern.llen)[(size_t) k] = v; }); }
                          safe->repaint();
                      });
 }
@@ -788,8 +787,8 @@ void GridComponent::applyShape (int c, int id)
 
 void GridComponent::updateCols (const Pattern& p)
 {
-    int longest = 0;   // the tracks' LENGTH settings (Len follows them up, see raiseLen)
-    for (int l = 0; l < NL; ++l) if (shown (l)) longest = juce::jmax (longest, p.llen[(size_t) l]);
+    int longest = 0;
+    for (int l = 0; l < NL; ++l) if (shown (l)) longest = juce::jmax (longest, p.laneLen (l));
     COLS = longest > 16 ? 32 : 16;
 }
 
@@ -810,12 +809,6 @@ void GridComponent::setLaneLength (int l, int len)   // called with the pattern 
 {
     auto& p = proc.pattern;
     forLanes (l, [&] (int k) { p.llen[(size_t) k] = len; });
-    raiseLen (len);
-}
-
-void GridComponent::raiseLen (int len)   // called with the pattern locked
-{
-    auto& p = proc.pattern;
     if (len > p.P.len)   // past the master Len: raise it so the track really plays that long
     {
         p.P.len = len;
@@ -976,7 +969,7 @@ void GridComponent::mouseWheelMove (const juce::MouseEvent& e, const juce::Mouse
         auto& p = proc.pattern;
         if (x < AX + AW + 1)          { const int v = juce::jlimit (0, 100, p.amt[(size_t) l] + d * 5);   forLanes (l, [&] (int k) { p.amt[(size_t) k] = v; }); }
         else if (x < DX + DW + 1.5f)  { const int v = juce::jlimit (1, 16, p.div[(size_t) l] + d);        forLanes (l, [&] (int k) { p.div[(size_t) k] = v; }); }
-        else                          { const int v = juce::jlimit (1, NSTEPS, p.llen[(size_t) l] + d);   setLaneLength (l, v); }
+        else                          { const int v = juce::jlimit (1, NSTEPS, p.llen[(size_t) l] + d);   forLanes (l, [&] (int k) { p.llen[(size_t) k] = v; }); }
     }
     repaint();
 }
@@ -1029,7 +1022,7 @@ SeqPigEditor::SeqPigEditor (SeqPigProcessor& p) : AudioProcessorEditor (&p), pro
     setupCombo (dir, "dir", "Direction every track plays in: Fwd (1 to 16), Bwd (16 to 1), Bounce (back and forth), or Random (any step).");
     setupCombo (scale, "scale", "Scale: the notes Regen picks from for the Pitch track (some notes weigh more and come up more often), and the notes Snap moves pitches to.");
     setupCombo (autoRegen, "autoregen", "Auto Gen: presses Regen for you at this interval while Live plays (e.g. every bar), so the pattern keeps evolving. Off = only when you press Regen. Locked steps are never changed.");
-    setupNumber (len, "len", "Len: master length, 1-32 steps (new patterns use 16). Every track loops after its own LENGTH or this value, whichever is shorter. A track LENGTH above 16 raises Len to match, and the grid then shows all 32 steps (half as wide).");
+    setupNumber (len, "len", "Len: master length, 1-32 steps (new patterns use 16). Every track loops after its own LENGTH or this value, whichever is shorter. When a track plays more than 16 steps, the grid shows all 32 (half as wide).");
     setupNumber (swing, "swing", "Swing: delays every second step. 50% = straight, 66% = triplet feel, 75% = heavy shuffle.");
     setupNumber (velBlend, "velpct", "Vel%: how much the Vel track sets the note velocity. 100% = only the Vel track, 0% = only how hard you play the key, in between = a mix.");
     setupNumber (reset, "reset", "Reset: after this many steps every track jumps back to step 1 together, which lines up tracks with different lengths or dividers again. 0 = never.");
