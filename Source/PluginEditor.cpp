@@ -108,7 +108,7 @@ void GridComponent::drawCurve (juce::Graphics& g, const Pattern& snap, int lane,
     }
     fill.lineTo (xb, y + rh - 2); fill.closeSubPath();
     g.setColour (laneColour (lane, 0.28f)); g.fillPath (fill);
-    g.setColour (laneColour (lane, 0.95f)); g.strokePath (line, juce::PathStrokeType (2.0f));
+    g.setColour (laneColour (lane, 0.95f)); g.strokePath (line, juce::PathStrokeType (1.2f));
     if (! (played == drawn))   // after Regen: the drawn curve as a thin line
     {
         juce::Path d; first = true;
@@ -118,7 +118,7 @@ void GridComponent::drawCurve (juce::Graphics& g, const Pattern& snap, int lane,
             const float py = curveY (drawn.value (pos / n), y, rh);
             if (first) { d.startNewSubPath (px, py); first = false; } else d.lineTo (px, py);
         }
-        g.setColour (juce::Colours::white.withAlpha (0.35f)); g.strokePath (d, juce::PathStrokeType (1.0f));
+        g.setColour (juce::Colours::white.withAlpha (0.35f)); g.strokePath (d, juce::PathStrokeType (0.8f));
     }
     for (int i = 0; i < drawn.n; ++i)   // points (of the drawn curve)
     {
@@ -126,7 +126,7 @@ void GridComponent::drawCurve (juce::Graphics& g, const Pattern& snap, int lane,
         if (px < xa - 4 || px > xb + 4) continue;
         const bool active = ((drag == Drag::MsegPoint && i == msegIdx && dragLane == lane) || (i == hoverPoint && hoverLane == lane));
         g.setColour (juce::Colour (0xff1c1d21)); g.fillEllipse (px - 4.5f, py - 4.5f, 9, 9);
-        g.setColour (active ? juce::Colours::white : laneColour (lane)); g.drawEllipse (px - 3.5f, py - 3.5f, 7, 7, 2.0f);
+        g.setColour (active ? juce::Colours::white : laneColour (lane)); g.drawEllipse (px - 3.5f, py - 3.5f, 7, 7, 1.4f);
         if (active)
         {
             const auto t = juce::String (juce::roundToInt (drawn.p[(size_t) i].y));
