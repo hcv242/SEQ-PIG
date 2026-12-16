@@ -405,10 +405,6 @@ void GridComponent::paint (juce::Graphics& g)
             {
                 const float f = (float) (v - ln.min) / (float) (ln.max - ln.min), bh = juce::jmax (1.0f, (rh - 5) * f);
                 g.fillRect (x0 + pad, y + rh - 2 - bh, cw - 2 * pad, bh);
-                if (l == L_VEL)   // value top-left, like the note names
-                {
-                    drawCellValue (g, juce::String (v), x0 + pad, y + 2, cw, alpha, valueSize);
-                }
                 if (l == L_PITCH)
                 {
                     static const char* names[] = { "C","C#","D","D#","E","F","F#","G","G#","A","A#","B","C" };
@@ -432,7 +428,7 @@ void GridComponent::paint (juce::Graphics& g)
     {
         const int hl = drag == Drag::Paint ? dragLane : hoverLane;
         const int hs = drag == Drag::Paint ? lastPaintStep : hoverStep;
-        if ((hl == L_ON || hl == L_GATE || hl == L_PROB) && hs >= 0 && hs < COLS)   // the others show values in the cells
+        if ((hl == L_ON || hl == L_GATE || hl == L_PROB || hl == L_VEL) && hs >= 0 && hs < COLS)   // PITCH and OCT show values in the cells
         {
             static const char* names[] = { "C","C#","D","D#","E","F","F#","G","G#","A","A#","B","C+" };
             const int v = snap.eff (hl, hs);
