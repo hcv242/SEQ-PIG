@@ -94,7 +94,7 @@ bool PresetManager::save (const juce::String& rawName, const juce::StringArray& 
 
 void PresetManager::installFactoryPresets()
 {
-    auto marker = folder().getChildFile (".factory-presets-v6");   // new version: (re)write the factory presets
+    auto marker = folder().getChildFile (".factory-presets-v7");   // new version: (re)write the factory presets
     if (marker.existsAsFile()) return;
     rescan();
 

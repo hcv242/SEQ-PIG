@@ -84,7 +84,7 @@ Preset files (`.seqpig`) are kept in `~/Library/Application Support/SEQ-P/Preset
 
 14 acid patterns (Acid 1–9, Acid Sour 1–5) are installed into the presets folder the first time the plugin opens, tagged `factory`, `acid` / `acid sour` and `slide`. They load in **Poly** play mode: where the original pattern has a slide, the note before the slide step has a 115% gate, so it overlaps the next note and a mono/legato synth with glide slides there (and only there). A long gate into the same pitch ties the notes, like a 303.
 
-Deleted factory presets don't come back. To reinstall them, delete the hidden `.factory-presets-v6` file in the presets folder.
+Deleted factory presets don't come back. To reinstall them, delete the hidden `.factory-presets-v7` file in the presets folder.
 
 ## Locking steps
 
@@ -106,7 +106,12 @@ Rest the mouse on any control for a hint about what it does and how to change it
 - Regen picks notes by the scale's weights, so each mode's colour note comes up (Dorian's major 6th, Phrygian's ♭2, Lydian's ♯4, Mixolydian's ♭7, Aeolian's ♭6, Locrian's ♭5).
 - Tracks have different **LENGTH**s and **DIV**s, so they drift against each other.
 - Step 1 (and in some, step 9) is **locked** on the root note, so the mode stays anchored.
+- All run at 1/16.
 - Hold one key: it's the root of the mode. Lock steps you like, or set Auto Regen to Off to freeze a variation.
+
+### Generative funk presets
+
+32 presets (tags `generative`, `funk`, `jazzy` and the scale) in jazzy scales: Dorian, Mixolydian, Melodic Minor, Blues, Minor and Major Pentatonic, Lydian, Groover, Swinggity, Harmonic Minor, Contrasting Minor. 16 steps at 1/16 with swing (54–62%), syncopated rhythms with ghost notes (quiet, played 65–85% of the time), downbeat accents, octave pops, short staccato gates and a few slides (Poly). Auto Regen re-rolls notes, accents and octaves every 2–4 bars; the tracks have different lengths so the groove shifts; step 1 is locked on the root.
 
 ## 32 steps
 
