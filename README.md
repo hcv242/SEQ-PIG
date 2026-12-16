@@ -76,7 +76,7 @@ The preset browser is in the bottom-right corner, under the sequencer controls.
 
 - **Save**: type a name and tags (comma separated), then press Save. Using an existing name asks before replacing it.
 - **Load**: double-click a preset. **< / >** load the previous/next one. Right-click a preset for Load, Favourite and Delete.
-- **Favourites**: click the star in the list. **Favs** hides the rest. Favourites sort to the top.
+- **Favourites**: click the star in the list. **Favs** hides the rest. The list stays A–Z, so a starred preset stays where it is.
 - **Tags**: the tag menu shows only presets with that tag. **Tag** gives the selected preset the tags typed next to it, without changing its pattern.
 - **Delete** (right-click menu) moves the preset to the Trash / Recycle Bin.
 
@@ -86,15 +86,20 @@ Preset files (`.seqpig`) are kept in `~/Library/Application Support/SEQ-P/Preset
 
 14 acid patterns (tags `acid` / `acid sour`) are installed into the presets folder the first time the plugin opens, tagged `factory`, `acid` / `acid sour` and `slide`. They load in **Poly** play mode: where the original pattern has a slide, the note before the slide step has a 115% gate, so it overlaps the next note and a mono/legato synth with glide slides there (and only there). A long gate into the same pitch ties the notes, like a 303.
 
-Deleted factory presets don't come back. To reinstall them, delete the hidden `.factory-presets-v10` file in the presets folder.
+Deleted factory presets don't come back. To reinstall them, delete the hidden `.factory-presets-v11` file in the presets folder.
 
 ## Locking steps
 
 The top row (marked **LOCK**) holds the step numbers. Click a number to lock that step: it shows a padlock, and Regen / Auto Regen won't change it. Click again to unlock.
 
-## CC track
+## CC track (curve)
 
-The bottom track sends a MIDI CC. New patterns start the CC track as a triangle (0 up to 127 at step 9 and back down). The track name shows the controller, e.g. **CC 74**: click it for a list, or drag up/down or scroll on it. **CC off** sends nothing. Each step's bar is the CC value (0–127). It is sent on every step of the CC track (it has its own DIV and LENGTH), whether a note plays or not, and only when the value changes. To control something in Live, MIDI-map it or use the synth's own CC learn.
+The bottom track sends a MIDI CC as a curve you draw (MSEG). The track name shows the controller, e.g. **CC 74**: click it for a list, or drag up/down or scroll on it. **CC off** sends nothing.
+
+- The curve spans one pass of the CC track: its **LENGTH** (× **DIV**) steps. New patterns start with a triangle (0 → 127 → 0).
+- **Click** to add a point, **drag** a point to move it (**Shift** snaps it to the steps), **double-click** or **right-click** a point to delete it. **Alt-drag** a segment up/down to bend it. Up to 32 points; the first and last stay at the start and end.
+- It is sent as smooth CC (8 values per step), only when the value changes, whether notes play or not, locked to the sequencer (Rate, Reset, Live's position and loops). Export / Drag include it.
+- **ROTATE** shifts the curve by one step, **CHANCE** + Regen move the points' heights (the drawn curve shows as a thin line), **Undo** brings it back.
 
 ## Hints
 

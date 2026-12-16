@@ -17,6 +17,7 @@ public:
     void mouseMove (const juce::MouseEvent&) override;   // the hovered step shows its value
     void mouseExit (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;   // deletes a CC curve point
     static constexpr float LW = 150.0f, HH = 14.0f;   // label column = right panel width
     static constexpr float RX = 34.0f, RW = 13.0f;    // rotate-left / rotate-right buttons: x of the first, width of each
     static constexpr float AX = 63.0f, AW = 35.0f;    // randomness-amount box: x, width
@@ -42,7 +43,15 @@ private:
     float cellW() const { return ((float) getWidth() - LW) / (float) COLS; }
     int valueAt (int lane, float y) const;
 
-    enum class Drag { None, Paint, Amount, Div, LaneLen, Scale, CCNum };
+    enum class Drag { None, Paint, Amount, Div, LaneLen, Scale, CCNum, MsegPoint, MsegCurve };
+    int msegIdx = -1, hoverPoint = -1; float startCurve = 0;
+    float curveX (double x, int n) const;
+    float curveY (double v, float rowY, float rh) const;
+    void drawCurve (juce::Graphics&, const seqpig::Pattern&, float y, float rh, float cw, int n) const;
+    int curvePointAt (float x, float y) const;                              // locks the pattern
+    int curvePointIn (const seqpig::Pattern&, float x, float y) const;      // caller holds the lock
+    float curvePos (const seqpig::Pattern&, float x) const;                 // mouse x -> 0..1 along the curve
+    float curveVal (float y) const;                                          // mouse y -> 0..127
     int ccIndex() const;                 // 0 = Off, 1.. = CC 0..127
     void setCCIndex (int index);
     void showCCMenu();

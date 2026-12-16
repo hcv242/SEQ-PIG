@@ -130,7 +130,7 @@ void PresetPage::applyFilter()
 
     const auto name = selectedName;     // keep the selection on the same preset if it is still visible
     list.deselectAllRows();
-    selectByName (name);
+    selectByName (name, false);
 }
 
 const PresetInfo* PresetPage::selectedPreset() const
@@ -140,13 +140,13 @@ const PresetInfo* PresetPage::selectedPreset() const
     return &presets.all()[(size_t) shown[(size_t) row]];
 }
 
-void PresetPage::selectByName (const juce::String& name)
+void PresetPage::selectByName (const juce::String& name, bool scrollToIt)
 {
     if (name.isEmpty()) return;
     for (size_t r = 0; r < shown.size(); ++r)
         if (presets.all()[(size_t) shown[r]].name.equalsIgnoreCase (name))
         {
-            list.selectRow ((int) r);
+            list.selectRow ((int) r, ! scrollToIt);
             return;
         }
 }
@@ -215,10 +215,14 @@ void PresetPage::selectedRowsChanged (int)
 
 void PresetPage::toggleFavourite (const PresetInfo& p)
 {
+    // keep the list exactly where it is (no jump, no scroll)
     const auto name = p.name;
+    const int scrollY = list.getViewport() != nullptr ? list.getViewport()->getViewPositionY() : 0;
+    const auto selected = selectedName;
     presets.setFavorite (p, ! p.favorite);
     refresh();
-    selectByName (name);
+    selectByName (selected.isNotEmpty() ? selected : name, false);
+    if (auto* vp = list.getViewport()) vp->setViewPosition (0, scrollY);
 }
 
 void PresetPage::deletePreset (const PresetInfo& p)

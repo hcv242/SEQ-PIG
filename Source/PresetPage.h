@@ -28,7 +28,7 @@ private:
 
     void applyFilter();
     const PresetInfo* selectedPreset() const;
-    void selectByName (const juce::String&);
+    void selectByName (const juce::String&, bool scrollToIt = true);
     void loadRow (int row);
     void step (int delta);
     void doSave();

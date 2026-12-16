@@ -73,6 +73,22 @@ struct StepEvent {
     double swing = 0;     // delay in steps
 };
 
+// CC track envelope (MSEG): points across one loop of the CC track. x 0..1, y 0..127,
+// c = bend of the segment to the next point (-1..1, 0 = straight). The first point is at x 0, the last at x 1.
+struct MsegPoint { float x = 0, y = 0, c = 0; };
+constexpr int MSEG_MAX = 32;
+constexpr int CC_PER_STEP = 8;          // CC curve resolution: values sent per step
+struct Mseg {
+    std::array<MsegPoint, MSEG_MAX> p{};
+    int n = 0;
+    float value(double x) const;                 // 0..127 at position x (0..1)
+    void setDefault();                           // triangle: 0 -> 127 at the middle -> 0
+    int insert(float x, float y);                // returns the new point's index (or -1 if full)
+    void remove(int i);                          // not the first or last point
+    void rotate(double shift);                   // move the curve right by shift (fraction of the loop), wrapping
+    bool operator==(const Mseg& o) const;
+};
+
 class Pattern {
 public:
     Pattern();
@@ -81,6 +97,7 @@ public:
     std::array<int, NL> amt{}, div{}, llen{};
     std::array<int, NSTEPS> lock{};
     bool hasGen = false;
+    Mseg mseg, msegGen;                          // CC curve as drawn, and as played (after Regen)
 
     // editing
     int eff(int l, int i) const { return hasGen ? gen[l][i] : base[l][i]; }
@@ -104,7 +121,7 @@ public:
     StepEvent computeEvent(Ctx& c, const std::vector<int>& held);
     int snapToScale(int p) const;
     int autoRegenEvery() const;
-    // state (same layout as the Max for Live device, version 3)
+    // state (version 5: steps, settings, locks, then the CC curve)
     std::vector<double> getState() const;
     bool setState(const std::vector<double>& a);
     // random source (seedable for tests)
@@ -113,7 +130,7 @@ public:
     int pickDegree();
     void pushHist();                       // remember the pattern for Undo
 private:
-    struct Snap { decltype(base) b, g; bool h; };
+    struct Snap { decltype(base) b, g; bool h; Mseg m, mg; };
     std::vector<Snap> hist, fut;
     std::vector<int> arpNotes(const std::vector<int>& held);
 };

@@ -43,10 +43,9 @@ void PresetManager::rescan()
         p.favorite = xml->getBoolAttribute ("favorite");
         presets.push_back (p);
     }
-    // favourites first, then A-Z
+    // A-Z (favourites stay in place; the Favs filter shows only them)
     std::sort (presets.begin(), presets.end(), [] (const PresetInfo& a, const PresetInfo& b)
     {
-        if (a.favorite != b.favorite) return a.favorite;
         return a.name.compareNatural (b.name) < 0;
     });
 }
@@ -94,7 +93,7 @@ bool PresetManager::save (const juce::String& rawName, const juce::StringArray& 
 
 void PresetManager::installFactoryPresets()
 {
-    auto marker = folder().getChildFile (".factory-presets-v10");   // new version: (re)write the factory presets
+    auto marker = folder().getChildFile (".factory-presets-v11");   // new version: (re)write the factory presets
     if (marker.existsAsFile()) return;
     rescan();
 
