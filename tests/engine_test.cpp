@@ -119,6 +119,11 @@ int main() {
         CHECK(shapesOk, "every ready-made shape starts at 0, ends at 1, points in order");
         sh.setShape(0, 1); CHECK(sh.mseg[0].value(0.25) < 33 && sh.mseg[0].value(0.75) > 94, "shape: ramp up");
         Mseg inv = sh.mseg[0]; inv.invert(); CHECK(std::abs(inv.value(0.25) - (127 - sh.mseg[0].value(0.25))) < 0.01, "invert");
+        { Mseg bent = rhythmShape(8), up = bent; up.invert(); bool ok = true;   // a curve with bends: every value turns upside down
+          for (int i = 0; i <= 100; ++i) ok &= std::abs(up.value(i / 100.0) - (127 - bent.value(i / 100.0))) < 0.01;
+          Mseg s2 = lfoShape(0, 1, [] { return 0.5; }), s2i = s2; s2i.invert();
+          for (int i = 0; i <= 100; ++i) ok &= std::abs(s2i.value(i / 100.0) - (127 - s2.value(i / 100.0))) < 0.01;
+          CHECK(ok, "invert turns bent curves (pump, sine) exactly upside down"); }
         sh.setShape(0, 6); Mseg rev = sh.mseg[0]; rev.reverse(); CHECK(std::abs(rev.value(0.2) - sh.mseg[0].value(0.8)) < 0.5, "reverse keeps the bends");
         sh.setShape(0, 1); const Mseg ramp = sh.mseg[0]; sh.setShape(0, 3); CHECK(!(sh.mseg[0] == ramp), "shape changes the curve"); sh.undo(); CHECK(sh.mseg[0] == ramp && sh.msegGen[0] == ramp, "Undo after a shape brings the previous curve back");
         {   // LFO and rhythm shapes: valid curves that fit, and they sound where they should

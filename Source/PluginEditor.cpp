@@ -744,10 +744,10 @@ void GridComponent::applyShape (int c, int id)
     {
         const juce::SpinLock::ScopedLockType lock (proc.patternLock);
         auto& p = proc.pattern;
-        if (id >= 2000)      p.setRhythm (c, id - 2000);
-        else if (id >= 1000) p.setLfo (c, (id - 1000) / 10, (id - 1000) % 10);
-        else if (id >= 100)  p.setShape (c, id - 100);
-        else                 p.flipCurve (c, id == 201);
+        if (id == 200 || id == 201)                         p.flipCurve (c, id == 201);   // Invert / Reverse
+        else if (id >= 2000)                                p.setRhythm (c, id - 2000);
+        else if (id >= 1000)                                p.setLfo (c, (id - 1000) / 10, (id - 1000) % 10);
+        else if (id >= 100 && id < 100 + (int) SHAPE_NAMES.size()) p.setShape (c, id - 100);
     }
     repaint();
 }

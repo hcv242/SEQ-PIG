@@ -94,7 +94,7 @@ void Mseg::rotate(double shift) {
     if ((int)r.size() > MSEG_MAX) { r[MSEG_MAX - 1] = r.back(); }
     for (int i = 0; i < n; ++i) p[i] = r[i];
 }
-void Mseg::invert() { for (int i = 0; i < n; ++i) { p[i].y = 127 - p[i].y; p[i].c = -p[i].c; } }
+void Mseg::invert() { for (int i = 0; i < n; ++i) p[i].y = 127 - p[i].y; }   // the bend follows time, so it stays
 void Mseg::reverse() {
     std::array<MsegPoint, MSEG_MAX> q{};
     for (int i = 0; i < n; ++i) {
