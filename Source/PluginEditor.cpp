@@ -705,6 +705,7 @@ void GridComponent::showLaneMenu (int l, bool divider)
     const float bx = divider ? DX : NX, bw = divider ? DW : NW;
     const auto r = juce::Rectangle<float> (bx, boxTop (HH + (float) rowOf (l) * rowH(), rowH()), bw, 22).toNearestInt();
     juce::Component::SafePointer<GridComponent> safe (this);
+    m.setLookAndFeel (&getLookAndFeel());   // the plugin's colours and font, not JUCE\'s defaults
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (localAreaToGlobal (r)),
                      [safe, l, divider] (int v)
                      {
@@ -785,6 +786,7 @@ void GridComponent::showShapeMenu (int c, juce::Point<float> at)
     m.addItem (300, "Add a CC track", ccShown < NCC);
     m.addItem (301, "Remove this CC track", ccShown > 1);
     juce::Component::SafePointer<GridComponent> safe (this);
+    m.setLookAndFeel (&getLookAndFeel());   // the plugin's colours and font, not JUCE\'s defaults
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this)
                          .withTargetScreenArea (localAreaToGlobal (juce::Rectangle<int> ((int) at.x, (int) at.y, 1, 1))),
                      [safe, c] (int id) { if (safe != nullptr) safe->applyShape (c, id); });
@@ -864,6 +866,7 @@ void GridComponent::showStepActions (int st, juce::Point<float> at)
     m.addItem (9, "Copy steps 1-16 to 17-32");
     m.addItem (10, "Remove the steps past each track's length");
     juce::Component::SafePointer<GridComponent> safe (this);
+    m.setLookAndFeel (&getLookAndFeel());   // the plugin's colours and font, not JUCE\'s defaults
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this)
                          .withTargetScreenArea (localAreaToGlobal (juce::Rectangle<int> ((int) at.x, (int) at.y, 1, 1))),
                      [safe, st] (int id) { if (safe != nullptr) safe->applyStepAction (st, id); });
@@ -921,6 +924,7 @@ void GridComponent::showStepMenu (int l, juce::Point<float> at)
                              + (locked ? juce::String() : juce::String ("  (Alt-click)")));
     }
     juce::Component::SafePointer<GridComponent> safe (this);
+    m.setLookAndFeel (&getLookAndFeel());   // the plugin's colours and font, not JUCE\'s defaults
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this)
                          .withTargetScreenArea (localAreaToGlobal (juce::Rectangle<int> ((int) at.x, (int) at.y, 1, 1))),
                      [safe, l] (int id) { if (safe != nullptr) safe->applyStepMenu (l, id); });
@@ -961,6 +965,7 @@ void GridComponent::showCCMenu (int c)
     m.addItem (2001, "Remove this CC track", ccShown > 1);
     const auto r = juce::Rectangle<float> (3, boxTop (HH + (float) rowOf (L_CC + c) * rowH(), rowH()), RX - 5, 22).toNearestInt();
     juce::Component::SafePointer<GridComponent> safe (this);
+    m.setLookAndFeel (&getLookAndFeel());   // the plugin's colours and font, not JUCE\'s defaults
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withTargetScreenArea (localAreaToGlobal (r)),
                      [safe, c] (int id)
                      {

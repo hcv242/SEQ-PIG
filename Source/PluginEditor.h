@@ -124,7 +124,7 @@ struct CompactLook : public juce::LookAndFeel_V4
         setColour (ToggleButton::textColourId, text);           setColour (ToggleButton::tickColourId, text);
         setColour (ToggleButton::tickDisabledColourId, label);
         setColour (ListBox::backgroundColourId, listBg);        setColour (ListBox::outlineColourId, clear);
-        setColour (PopupMenu::backgroundColourId, Colour (0xff26272c));
+        setColour (PopupMenu::backgroundColourId, bg);          // same as the left panel
         setColour (PopupMenu::highlightedBackgroundColourId, boxDown);
         setColour (PopupMenu::textColourId, text);              setColour (PopupMenu::highlightedTextColourId, Colours::white);
         setColour (PopupMenu::headerTextColourId, label);
@@ -135,7 +135,7 @@ struct CompactLook : public juce::LookAndFeel_V4
 
     juce::Font getComboBoxFont (juce::ComboBox&) override { return juce::FontOptions (textSize, juce::Font::bold); }
     juce::Font getTextButtonFont (juce::TextButton&, int) override { return juce::FontOptions (textSize, juce::Font::bold); }
-    juce::Font getPopupMenuFont() override { return juce::FontOptions (12.0f); }
+    juce::Font getPopupMenuFont() override { return juce::FontOptions (9.5f); }   // menus are scaled with the plugin (1.5x)
 
     void drawButtonBackground (juce::Graphics& g, juce::Button& b, const juce::Colour&, bool hover, bool down) override
     {

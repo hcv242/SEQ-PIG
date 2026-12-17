@@ -192,6 +192,7 @@ void PresetPage::listBoxItemClicked (int row, const juce::MouseEvent& e)
         m.addSeparator();
         m.addItem (3, "Delete (move to Trash)");
         juce::Component::SafePointer<PresetPage> safe (this);
+        m.setLookAndFeel (&getLookAndFeel());   // the plugin's colours and font, not JUCE\'s defaults
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&list).withMousePosition(),
                          [safe, p, row] (int r)
                          {
