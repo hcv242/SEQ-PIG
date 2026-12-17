@@ -35,8 +35,20 @@ refuse to load an unsigned plugin.
 It downloads JUCE, runs the engine tests, builds a Universal (Apple Silicon + Intel)
 plugin and installs it to `~/Library/Audio/Plug-Ins/VST3/SEQ-P.vst3`.
 
-Windows: `cmake -B build` then `cmake --build build --config Release --target SEQ_PIG_VST3`
-(Visual Studio 2022 with C++). The plugin is copied to the system VST3 folder.
+## Build (Windows)
+
+1. Install the tools once:
+   - **Git**: https://git-scm.com/download/win
+   - **CMake**: https://cmake.org/download/ (Windows x64 installer; tick *Add CMake to the system PATH*)
+   - **Visual Studio Community** (free): https://visualstudio.microsoft.com/ with the workload
+     **Desktop development with C++**
+2. Get the code once (in a Command Prompt): `git clone https://github.com/hcv242/SEQ-PIG.git`
+3. Every time: close Live, then in the `SEQ-PIG` folder run `git pull` and `build.bat`
+   (or double-click `build.bat`).
+
+It downloads JUCE, runs the engine tests, builds the plugin and copies it to
+`C:\Program Files\Common Files\VST3\SEQ-P.vst3` (Windows asks for permission once per build).
+Live has to be closed while it copies: Windows can't replace a plugin that is loaded.
 
 ## Using it in Ableton Live
 

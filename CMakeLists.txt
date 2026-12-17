@@ -13,6 +13,13 @@ FetchContent_Declare(JUCE
     GIT_SHALLOW TRUE)
 FetchContent_MakeAvailable(JUCE)
 
+# Mac: the build installs the plugin itself. Windows: build.bat copies it (that folder needs admin rights).
+if(APPLE)
+    set(SEQP_COPY_AFTER_BUILD TRUE)
+else()
+    set(SEQP_COPY_AFTER_BUILD FALSE)
+endif()
+
 juce_add_plugin(SEQ_PIG
     COMPANY_NAME "SEQ-P"
     PLUGIN_MANUFACTURER_CODE Sqpg
@@ -25,7 +32,7 @@ juce_add_plugin(SEQ_PIG
     NEEDS_MIDI_OUTPUT TRUE
     IS_MIDI_EFFECT FALSE
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE
-    COPY_PLUGIN_AFTER_BUILD TRUE   # installs to ~/Library/Audio/Plug-Ins/VST3
+    COPY_PLUGIN_AFTER_BUILD ${SEQP_COPY_AFTER_BUILD}   # Mac: installs to ~/Library/Audio/Plug-Ins/VST3
     VST3_CATEGORIES Instrument Generator)
 
 target_sources(SEQ_PIG PRIVATE
